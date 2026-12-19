@@ -1,0 +1,188 @@
+// ===== tela: escolha dos lutadores, equilibrio, e a luta tocando ao vivo =====
+{
+  const ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom"];
+  const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom" };
+  const $ = id => document.getElementById(id);
+  const S = { a: "aranha", b: "venom", seed: 7, sound: true, balance: true };
+  try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem("bb_setup", JSON.stringify(S)); } catch (e) {} };
+  const multCache = {};
+  try { Object.assign(multCache, JSON.parse(localStorage.getItem("bb_mult") || "{}")); } catch (e) {}
+
+  // ---------- escolha ----------
+  function buildGrid(gid, side) {
+    const g = $(gid); g.innerHTML = ORDER.map(k => `<button class="pick" type="button" data-k="${k}" style="--c:${css(CHARS[k].COLOR)}" aria-pressed="false"><canvas width="112" height="112"></canvas><span>${SHORT[k]}</span></button>`).join("");
+    g.addEventListener("click", e => {
+      const b = e.target.closest(".pick"); if (!b || b.disabled) return;
+      S[side] = b.dataset.k; save(); refresh();
+    });
+  }
+  function drawIcons() {
+    const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
+    for (const btn of document.querySelectorAll(".pick")) {
+      const k = btn.dataset.k, c = btn.querySelector("canvas"), x = c.getContext("2d");
+      const me = { base_r: SIZES[CHARS[k].SIZE], god: 0, hp: 200, maxhp: 200, r: SIZES[CHARS[k].SIZE] };
+      const side = btn.closest("#gridA") ? 0 : PI; const spr = CHARS[k].sprite(fake, me, side);
+      x.clearRect(0, 0, 112, 112); const sz = spr.lw * 100 / (2 * me.r);
+      x.drawImage(spr, 56 - sz / 2, 56 - sz / 2, sz, sz);
+    }
+  }
+  function refresh() {
+    for (const [gid, side, other] of [["gridA", "a", "b"], ["gridB", "b", "a"]]) for (const btn of $(gid).children) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.k === S[side])); btn.disabled = btn.dataset.k === S[other];
+    }
+    $("nameA").textContent = SHORT[S.a]; $("nameB").textContent = SHORT[S.b];
+    $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance;
+  }
+  buildGrid("gridA", "a"); buildGrid("gridB", "b"); refresh();
+  $("seed").addEventListener("input", () => { const v = parseInt($("seed").value, 10); if (v > 0) { S.seed = v; save(); } });
+  $("rand").addEventListener("click", () => { S.seed = 1 + Math.floor(Math.random() * 99999); save(); refresh(); });
+  $("snd").addEventListener("change", () => { S.sound = $("snd").checked; save(); });
+  $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
+
+  // ---------- equilibrio automatico (igual ao batalha.py) ----------
+  function simOnce(a, b, seed, mult) { const E = Battle(a, b, seed, mult); while (E.end_f === null && E.f <= 120 * FPS) { E.step(); E.f++; } return E; }
+  function balanceFor(a, b) {
+    const key = a + "|" + b; if (multCache[key]) return multCache[key];
+    let mult = [1, 1];
+    for (let it = 0; it < 6; it++) {
+      let wa = 0, ok = 0;
+      for (let s = 1; s <= 16; s++) { const E = simOnce(a, b, s, mult); if (E.winner) { ok++; if (E.winner === E.balls[0]) wa++; } }
+      const pa = ok ? wa / ok : 0.5;
+      if (pa >= 0.4 && pa <= 0.6) break;
+      const k = min(1.35, max(1.08, 1 + abs(pa - 0.5) * 0.9));
+      if (pa > 0.6) mult[1] *= k; else mult[0] *= k;
+      const m0 = min(...mult); mult = mult.map(v => round(v / m0 * 1000) / 1000);
+    }
+    multCache[key] = mult; try { localStorage.setItem("bb_mult", JSON.stringify(multCache)); } catch (e) {}
+    return mult;
+  }
+
+  // ---------- luta ao vivo ----------
+  const cv = $("cv"), ctx = cv.getContext("2d", { alpha: false });
+  let P = null, raf = 0, paused = false, speed = 1, lastT = 0, acc = 0;
+  // resolucao interna: no maximo 720 px de largura (o celular mostra ~400 px CSS); cai sozinha se o aparelho nao aguentar
+  let QMAX = 720;
+  function sizeCanvas(cap) {
+    const r = cv.getBoundingClientRect(), dpr = min(window.devicePixelRatio || 1, 2);
+    const pw = clamp(Math.round(r.width * dpr), 300, cap || QMAX); cv.width = pw; cv.height = Math.round(pw * 16 / 9);
+    return pw / W;
+  }
+  function setScale(scale) {
+    P.view.scale = scale; P.view.bgScale = scale; P.view.bg = make_bg(P.E, scale); P.view.bgBroken = null;
+  }
+  // mede o tempo de desenho; se passar do limite por um tempo, baixa a resolucao (rapido no celular fraco)
+  const perf = { n: 0, sum: 0, cool: 0 };
+  function adapt(ms) {
+    if (perf.cool > 0) { perf.cool--; return; }
+    perf.sum += ms; if (++perf.n < 45) return;
+    const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0;
+    if (avg > 20 && cv.width > 360) {
+      const pw = max(360, Math.round(cv.width * 0.8)); QMAX = pw; cv.width = pw; cv.height = Math.round(pw * 16 / 9);
+      setScale(pw / W); perf.cool = 30;
+    }
+  }
+  function warm(E) {  // gera os sprites (normal, ULT, furia, ferimentos) antes da luta para nao travar no meio
+    for (const b of E.balls) {
+      const sv = { god: b.god, hp: b.hp, r: b.r };
+      for (const god of [false, true]) for (const hp of [sv.hp, 1]) {
+        b.god = god ? 1 : 0; b.hp = hp;
+        for (let k = 0; k < 24; k++) { try { E.hook(b, "sprite", k * TAU / 24); } catch (e) {} }
+      }
+      for (const r of new Set([b.base_r, (b.ch && b.ch.GOD_R) || b.base_r])) { b.r = r; for (const lvl of [1, 2, 3]) for (let k = 0; k < 8; k++) damage_spr(E, b, lvl, k * TAU / 8); }
+      Object.assign(b, sv);
+      for (let v = 0; v < 3; v++) fury_spr(b.base_r, v);
+      if (b.ch && b.ch.warm) try { b.ch.warm(E, b); } catch (e) {}
+    }
+  }
+  function start(a, b, seed) {
+    cancelAnimationFrame(raf); $("end").classList.remove("on"); $("load").classList.add("on");
+    $("setup").style.display = "none"; $("arena").classList.add("on");
+    Audio_.on = S.sound; if (S.sound) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
+    $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
+    setTimeout(() => {
+      const mult = S.balance ? balanceFor(a, b) : [1, 1];
+      const pre = simOnce(a, b, seed, mult);
+      const E = Battle(a, b, seed, mult); const scale = sizeCanvas(); perf.n = 0; perf.sum = 0; perf.cool = 30;
+      const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null };
+      warm(E);
+      P = { a, b, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false };
+      $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
+      lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
+    }, 30);
+  }
+  const SLOW_N = 20, SLOW_K = 3, ZOOM_MAX = 1.6;
+  function playEvents(E) {
+    while (P.evi < E.events.length) { const [, k, x] = E.events[P.evi++]; Audio_.play(k, x); }
+  }
+  function snapshot(E) {
+    const m = new Map(); for (const o of [...E.balls, ...E.bots, ...E.shots, ...E.missiles, ...E.clones]) m.set(o, [o.x, o.y]); return m;
+  }
+  function draw(E, extra) { const t0 = performance.now(); drawFrame(E, ctx, Object.assign(P.view, extra)); adapt(performance.now() - t0); }
+  function tick(show) {
+    const E = P.E;
+    if (P.phase === "intro") {
+      if (P.t === 0) Audio_.play("dash"); if (P.t === 11) Audio_.play("intro_vs");
+      if (show) drawIntro(E, ctx, P.view, P.t); if (++P.t >= INTRO) P.phase = "fight"; return;
+    }
+    if (P.done) return;
+    const KF = P.KF, slow = KF !== null && E.f >= KF - SLOW_N && E.f < KF;
+    if (slow) {
+      if (P.sub === 0) { if (E.f === KF - SLOW_N) Audio_.play("slowmo"); P.prev = snapshot(E); E.step(); playEvents(E); }
+      const al = (P.sub + 1) / SLOW_K, j = (E.f - (KF - SLOW_N)) * SLOW_K + P.sub, i_ = min(SLOW_N - 1, j / SLOW_K);
+      const z = 1 + (ZOOM_MAX - 1) * (1 - (1 - i_ / (SLOW_N - 1)) ** 2);
+      if (show) {
+        const saved = []; for (const [o, [px, py]] of P.prev) { saved.push([o, o.x, o.y]); o.x = px + (o.x - px) * al; o.y = py + (o.y - py) * al; }
+        draw(E, { zoom: z, zc: P.pre.zoom_c, trace: killTrace(j) });
+        for (const [o, x, y] of saved) { o.x = x; o.y = y; }
+      }
+      if (++P.sub >= SLOW_K) { P.sub = 0; E.f++; }
+      return;
+    }
+    E.step(); playEvents(E);
+    let z = 1, zc = null;
+    if (E.end_f !== null) { const ph = E.f - E.end_f, zt = ph < E.SWELL ? 1 : max(0, 1 - (ph - E.SWELL) / 16); z = 1 + (ZOOM_MAX - 1) * (zt * zt * (3 - 2 * zt)); zc = E.zoom_c; }
+    if (show) draw(E, { zoom: z, zc, trace: null });
+    E.f++;
+    if (E.finished()) finish();
+  }
+  function killTrace(j) {
+    const K = P.pre.KILL; if (!K) return null;
+    const t = P.KF - SLOW_N + j / SLOW_K, a = min(1, (j + 1) / 4);
+    if (K[0] === "line") { if (t < K[4]) return null; return { pts: [K[1], K[2]], col: K[3], a }; }
+    const pts = K[1].filter(p => t - 75 <= p[0] && p[0] <= t).map(p => [p[1], p[2]]);
+    return pts.length < 2 ? null : { pts, col: K[2], a };
+  }
+  function finish() {
+    P.done = true; const E = P.E;
+    const msg = E.winner ? `${E.winner.name} venceu em ${Math.round(E.end_f / FPS)} s` : "Tempo esgotado: ninguém venceu";
+    const m = P.mult; const adj = m[0] !== 1 || m[1] !== 1 ? ` · ajuste de dano ${m[0] !== 1 ? "esquerda" : "direita"} ×${max(...m).toFixed(2)}` : "";
+    $("endtxt").textContent = msg + adj; $("end").classList.add("on");
+  }
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    const dt = min(200, now - lastT); lastT = now; if (paused || !P) return;
+    acc += dt * speed; const step = 1000 / FPS;
+    // atrasado: avanca a simulacao sem desenhar e so desenha o ultimo quadro (nao trava em celular lento)
+    let n = min(4, Math.floor(acc / step)); acc -= n * step; if (acc > step) acc = 0;
+    for (let i = 0; i < n; i++) { tick(i === n - 1); if (P.done) { acc = 0; break; } }
+    Audio_.musicTick(P && P.phase === "fight" && !P.done && P.E.end_f === null);
+  }
+  $("go").addEventListener("click", () => start(S.a, S.b, S.seed));
+  $("again").addEventListener("click", () => start(P.a, P.b, P.seed));
+  $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.a, P.b, S.seed); });
+  const back = () => { cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
+  $("back").addEventListener("click", back); $("back2").addEventListener("click", back);
+  $("pause").addEventListener("click", () => { paused = !paused; $("pause").setAttribute("aria-pressed", String(paused)); $("pause").textContent = paused ? "Seguir" : "Pausar"; });
+  $("spd").addEventListener("click", () => { speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1; $("spd").textContent = speed === 0.5 ? "0,5x" : speed + "x"; });
+  $("mute").addEventListener("click", () => {
+    Audio_.on = !Audio_.on; if (Audio_.on) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
+    S.sound = Audio_.on; save(); $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
+  });
+  document.addEventListener("keydown", e => { if (!P) return; if (e.code === "Space") { e.preventDefault(); $("pause").click(); } });
+  // icones depois que a fonte carregar
+  (document.fonts ? Promise.all([document.fonts.load("900 40px Inter"), document.fonts.load("600 30px Inter")]).catch(() => {}) : Promise.resolve()).then(drawIcons);
+  drawIcons();
+  window.claude?.hot?.snapshot?.(() => ({ a: S.a, b: S.b, seed: S.seed }));
+  window.claude?.hot?.ready?.(d => { if (d && d.a && CHARS[d.a] && CHARS[d.b]) { Object.assign(S, { a: d.a, b: d.b, seed: d.seed || S.seed }); refresh(); } });
+}

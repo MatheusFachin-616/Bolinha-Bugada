@@ -1,0 +1,572 @@
+// ===== motor da batalha (porta do engine.py): simulacao + desenho de um quadro =====
+const W = 1080, H = 1920, FPS = 30;
+const SIZES = { pequeno: 52, medio: 70, grande: 96 };
+const PU = {
+  cura: ["CURA", [80, 220, 120]], parede: ["PAREDE", [220, 150, 70]], missil: ["MÍSSIL", [255, 120, 40]],
+  congelar: ["CONGELAR", [120, 215, 255]], teleporte: ["TELEPORTE", [185, 105, 255]],
+  escudo: ["ESCUDO", [90, 200, 255]], furia: ["FÚRIA", [255, 70, 50]], bomba: ["BOMBA", [255, 200, 60]], clone: ["CLONE", [200, 140, 255]]
+};
+const RARITY = { cura: ["comum", 18], parede: ["comum", 16], escudo: ["comum", 16], missil: ["comum", 14], congelar: ["incomum", 10], teleporte: ["incomum", 10], furia: ["incomum", 8], bomba: ["raro", 5], clone: ["epico", 3] };
+const RAR_COL = { comum: [175, 180, 195], incomum: [90, 220, 120], raro: [80, 160, 255], epico: [190, 100, 255] };
+const MARK_LIFE = { tiro: 1.5, onda: 1.8, corte: 2.0, magia: 1.4, teia: 2.5, raio: 2.2, explosao: 2.0 };
+const MARK_ALPHA = 0.5;
+
+class Unit {
+  constructor(name, color, x, y, r, hp, team, main) {
+    Object.assign(this, { name, color, x, y, r, hp, maxhp: hp, team, main });
+    this.vx = this.vy = 0; this.shown = hp; this.flash = 0; this.dead = false;
+    this.boost = 0; this.frozen = 0; this.saved_v = [0, 0]; this.cool = 0;
+    this.shield = 0; this.shield_until = 0; this.fury = 0; this.blocked_f = -9;
+    this.dlevel = 0; this.trail = hp; this.dash = 0; this.ult = 0; this.god = 0; this.kind = "bot"; this.expire = null; this.hitcd = 0;
+    this.slow = 0; this.st = {}; this.nomove = false; this.nocollide = false; this.frozen_spr = null; this.ch = null; this.base_r = r;
+    this.ai = null; this.spr = null; this.cracks_wall = false; this.held = false; this.lift = 0;
+  }
+}
+
+function Battle(nameA, nameB, SEED, mult) {
+  const E = {};
+  const CH = [CHARS[nameA], CHARS[nameB]];
+  const rng = new Rng(SEED), crng = new Rng(SEED + 12345), drng = new Rng(SEED + 777);  // drng = so desenho
+  Object.assign(E, { W, H, FPS, R, SEED, BASE_SPEED: 17, MAX_SPEED: 30, NDIR: 24, ULT_DUR: 10 * FPS, rng, crng, drng, Unit, CH });
+  E.AX0 = 60; E.AY0 = 420; E.AX1 = W - 60; E.AY1 = H - 260;
+  const OAX0 = 60, OAY0 = 420, OAX1 = W - 60, OAY1 = H - 260;
+  const NAX0 = 12, NAY0 = 12, NAX1 = W - 12, NAY1 = H - 12;
+  const BW = 16, WALL_HALF = 22, PU_R = 38;
+  const MULT = mult || [1.0, 1.0];
+  const MAXHP = 200;
+  const hook = E.hook = (b, name, ...a) => {
+    const fn = b && b.ch ? b.ch[name] : null; return fn ? fn(E, b, ...a) : undefined;
+  };
+  const hookd = (b, name, def, ...a) => { const v = hook(b, name, ...a); return v === undefined ? def : v; };
+  const launch = E.launch = (u, ang, sp) => { u.vx = sp * cos(ang); u.vy = sp * sin(ang); };
+  const im = new Unit(CH[0].NAME, CH[0].BODY, 300, 900, SIZES[CH[0].SIZE], MAXHP, 0, true);
+  const doom = new Unit(CH[1].NAME, CH[1].BODY, 780, 1300, SIZES[CH[1].SIZE], MAXHP, 1, true);
+  im.ch = CH[0]; doom.ch = CH[1];
+  launch(im, rng.uniform(0, 6.28), E.BASE_SPEED); launch(doom, rng.uniform(0, 6.28), E.BASE_SPEED);
+  const balls = E.balls = [im, doom], bots = E.bots = [];
+  const shots = E.shots = [], missiles = E.missiles = [], parts = E.parts = [], texts = E.texts = [], walls = E.walls = [], pups = E.pups = [], events = E.events = [];
+  const bombs = E.bombs = [], clones = E.clones = [], slashes = E.slashes = [];
+  const rings = E.rings = [], confetti = [], embers = E.embers = [], bolts_ = E.bolts_ = [], smoke = E.smoke = [];
+  const shards = E.shards = [], marks = E.marks = [], cracks = E.cracks = [], scorches = E.scorches = [], craters = E.craters = [];
+  E.SHOT_KINDS = {}; E.HIST = new Map();
+  const PU_ONCE = new Set(["clone"]); const PU_USED = new Set(); E.last_pu = null;
+  E.THEME = new Rng(SEED * 7919).choice([0, 1]);
+  const [TH_BORDER, TH_GRID, TH_FLOOR, TH_BG] = CH[E.THEME].THEME;
+  E.TH = { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG };
+  E.f = 0; E.end_f = null; E.winner = null; E.loser = null; E.shake = 0; E.flash_a = 0; E.KILL = null;
+  E.impact = null; E.impact_used = false; E.BROKEN = false; E.break_f = null; E.cine = null; E.win_start = [W / 2, H / 2];
+  E.next_shot = 2.0 * FPS; E.next_pu = 8.0 * FPS; E.last_bump = 0; E.ULTLOG = []; E.timeout = false;
+  const IMPACT_LEN = 12, IMPACT_DMG = 15, CINE = 34, SWELL = 24, CELEB = 44;
+  Object.assign(E, { SWELL, CELEB, CINE, BW });
+  const CRACK_SPEED = 22, BREAK_SPEED = 23.5, BREAK_CHANCE = 0.025, BREAK_MIN_T = 15 * FPS;
+  const BOMB_LAND = 12, BOMB_FUSE = 2 * FPS, BOMB_R = 165;
+  const team_col = E.team_col = b => b.ch ? b.ch.COLOR : [255, 255, 255];
+  const qa = E.qa = a => pmod(round(a / TAU * 24), 24);
+  const ev = E.ev = (kind, x = W / 2) => { events.push([E.f, kind, x]); };
+  const burst = E.burst = (x, y, n, col, vmin = 4, vmax = 12, life = 18) => {
+    for (let i = 0; i < n; i++) { const a = rng.uniform(0, 6.28), v = rng.uniform(vmin, vmax); parts.push([x, y, cos(a) * v, sin(a) * v, life, col]); }
+  };
+  const float_text = E.float_text = (u, txt, col) => {
+    if (txt.startsWith("-") && u.blocked_f === E.f) return;
+    texts.push([u.x, u.y - u.r - 60, txt, col, 40]);
+  };
+  const enemies = E.enemies = team => balls.concat(bots).filter(u => !u.dead && u.team !== team);
+  const nearest = E.nearest = (team, x, y) => {
+    let best = null, bd = 1e18; for (const u of enemies(team)) { const d = hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } } return best;
+  };
+  const seg_dist = E.seg_dist = (px, py, p1, p2) => {
+    const [x1, y1] = p1, [x2, y2] = p2; const dx = x2 - x1, dy = y2 - y1; const L = dx * dx + dy * dy || 1;
+    const u = clamp(((px - x1) * dx + (py - y1) * dy) / L, 0, 1); return hypot(px - (x1 + u * dx), py - (y1 + u * dy));
+  };
+  const seg_closest = (px, py, p1, p2) => {
+    const [x1, y1] = p1, [x2, y2] = p2; const dx = x2 - x1, dy = y2 - y1; const L2 = dx * dx + dy * dy || 1;
+    const u = clamp(((px - x1) * dx + (py - y1) * dy) / L2, 0, 1); return [x1 + u * dx, y1 + u * dy];
+  };
+  const blocked = E.blocked = (x, y, r, team) => {
+    for (const w of walls) if (w.owner !== team && seg_dist(x, y, w.p1, w.p2) < r + 10) { burst(x, y, 8, [220, 150, 70], 3, 8, 12); ev("block", x); return true; }
+    return false;
+  };
+  const ray_end = E.ray_end = (x, y, a, team) => {
+    const dx = cos(a), dy = sin(a); let best = 3000;
+    for (const [lim, comp, d_] of [[E.AX0, x, dx], [E.AX1, x, dx], [E.AY0, y, dy], [E.AY1, y, dy]]) {
+      if (d_ !== 0) { const tt = (lim - comp) / d_; if (tt > 0) best = min(best, tt); }
+    }
+    for (const w of walls) {
+      if (w.owner === team) continue;
+      const [x1, y1] = w.p1, [x2, y2] = w.p2; const ex = x2 - x1, ey = y2 - y1; const den = dx * ey - dy * ex;
+      if (abs(den) < 1e-9) continue;
+      const tt = ((x1 - x) * ey - (y1 - y) * ex) / den, uu = ((x1 - x) * dy - (y1 - y) * dx) / den;
+      if (tt > 0 && uu >= 0 && uu <= 1) best = min(best, tt);
+    }
+    return [x + dx * best, y + dy * best];
+  };
+  const ult_active = E.ult_active = b => !!hookd(b, "ult_active", b.god > 0);
+  const try_dodge = E.try_dodge = (u, kind) => !!(u.main && E.end_f === null && hookd(u, "dodge", false, kind));
+  const heal = E.heal = (u, v, show = false, col = [120, 255, 150]) => {
+    if (u.dead || u.hp <= 0 || E.end_f !== null) return 0;
+    const h_ = min(v, u.maxhp - u.hp); u.hp += h_;
+    if (show && h_ >= 1) texts.push([u.x, u.y - u.r - 30, `+${round(h_)}`, col, 30]);
+    return h_;
+  };
+  const foe_of = E.foe_of = b => balls[1 - b.team];
+  const damage = E.damage = (u, dmg, x, y, col, src = null) => {
+    const att_ = balls[1 - u.team];
+    dmg *= MULT[att_.team];
+    if (!att_.dead) dmg = hookd(att_, "damage_out", dmg, dmg);
+    if (u.main) dmg = hookd(u, "damage_in", dmg, dmg);
+    if (u.main && u.shield > 0 && E.end_f === null) {
+      u.shield -= 1; u.blocked_f = E.f; burst(x, y, 12, [150, 230, 255], 3, 9, 14); rings.push([u.x, u.y, u.r + 20, 6, 10, [170, 235, 255]]);
+      if (u.shield === 0) shield_break(u);
+      else { texts.push([u.x, u.y - u.r - 60, "BLOQUEOU!", [150, 230, 255], 30]); ev("shield_hit", x); }
+      return 0;
+    }
+    if (u.main && dmg >= IMPACT_DMG && !E.impact_used && E.end_f === null && u.hp - dmg > 0 && E.f >= 8 * FPS) {
+      E.impact_used = true; E.impact = { x, y, start: E.f + 1 }; ev("impact", x);
+    }
+    u.hp -= dmg; u.flash = 6; burst(x, y, u.main ? 10 : 6, col);
+    if (u.main && u.hp <= 0 && E.KILL === null && src !== null) E.KILL = src;
+    if (E.end_f === null) {
+      const att = balls[1 - u.team];
+      if (att.ult < 100 && !ult_active(att)) att.ult = min(100, att.ult + dmg * 0.42);
+      if (u.main && u.ult < 100 && !ult_active(u)) u.ult = min(100, u.ult + dmg * 0.3);
+    }
+    if (!u.main && u.hp <= 0 && !u.dead) {
+      u.dead = true; burst(u.x, u.y, 26, [170, 175, 185], 4, 12, 20); burst(u.x, u.y, 10, team_col(balls[u.team]), 3, 8, 16); ev("botdie", u.x);
+    } else ev("hit", x);
+    return dmg;
+  };
+  const hist = u => E.HIST.get(u) ? E.HIST.get(u).slice() : [];
+  E.histOf = hist;
+  const fire_basic = b => { hook(b, "basic"); for (const c of clones) if (c.owner === b) hook(b, "basic", c.x, c.y, 0.5); };
+  E.add_slash = (x, y, ang, L = 120, n = 3, life = 12, big = false) => slashes.push([x, y, ang, L, n, life, life, big]);
+
+  function spawn_pu() {
+    let x, y;
+    for (let k = 0; k < 50; k++) {
+      x = rng.uniform(E.AX0 + 80, E.AX1 - 80); y = rng.uniform(E.AY0 + 80, E.AY1 - 80);
+      if (balls.every(b => hypot(x - b.x, y - b.y) > 220) && pups.every(p => hypot(x - p.x, y - p.y) > 150)) break;
+    }
+    const opts = Object.keys(RARITY).filter(k => !(PU_ONCE.has(k) && PU_USED.has(k)) && k !== E.last_pu);
+    const kind = rng.choices(opts, opts.map(k => RARITY[k][1]));
+    E.last_pu = kind; if (PU_ONCE.has(kind)) PU_USED.add(kind);
+    pups.push({ x, y, kind, born: E.f }); burst(x, y, 12, PU[kind][1], 2, 6, 14); ev("spawn", x);
+  }
+  function apply_pu(i, kind) {
+    const b = balls[i], o = balls[1 - i], col = PU[kind][1];
+    if (kind === "cura") { const hh = min(30, b.maxhp - b.hp); b.hp += hh; float_text(b, `+${hh | 0}`, col); burst(b.x, b.y, 20, col, 3, 9, 22); }
+    else if (kind === "parede") {
+      const dx = o.x - b.x, dy = o.y - b.y, dist = hypot(dx, dy) || 1, nx = dx / dist, ny = dy / dist;
+      const cx = b.x + nx * min(dist * 0.45, 200), cy = b.y + ny * min(dist * 0.45, 200), px = -ny * 150, py = nx * 150;
+      walls.push({ p1: [cx + px, cy + py], p2: [cx - px, cy - py], owner: i, col: team_col(b), until: E.f + 5 * FPS }); float_text(b, "PAREDE!", col);
+    } else if (kind === "missil") {
+      const a = atan2(o.y - b.y, o.x - b.x);
+      missiles.push({ x: b.x + cos(a) * b.r, y: b.y + sin(a) * b.r, a, team: i, col: team_col(b), life: 5 * FPS, trail: [], path: [] }); float_text(b, "MÍSSIL!", col);
+    } else if (kind === "congelar") {
+      if (!o.frozen) o.saved_v = [o.vx, o.vy];
+      o.frozen = (2.5 * FPS) | 0; o.vx = o.vy = 0; float_text(o, "CONGELADO!", col); burst(o.x, o.y, 24, col, 3, 10, 22);
+    } else if (kind === "teleporte") {
+      burst(b.x, b.y, 24, col, 3, 12, 20);
+      const sp = hypot(o.vx, o.vy); let bx_, by_;
+      if (sp > 1) { bx_ = -o.vx / sp; by_ = -o.vy / sp; } else { const dd = hypot(o.x - b.x, o.y - b.y) || 1; bx_ = (o.x - b.x) / dd; by_ = (o.y - b.y) / dd; }
+      let x = o.x + bx_ * (b.r + o.r + 50), y = o.y + by_ * (b.r + o.r + 50);
+      if (!(E.AX0 + b.r <= x && x <= E.AX1 - b.r && E.AY0 + b.r <= y && y <= E.AY1 - b.r)) { x = o.x - bx_ * (b.r + o.r + 50); y = o.y - by_ * (b.r + o.r + 50); }
+      b.x = clamp(x, E.AX0 + b.r, E.AX1 - b.r); b.y = clamp(y, E.AY0 + b.r, E.AY1 - b.r); burst(b.x, b.y, 24, col, 3, 12, 20); float_text(b, "TELEPORTE!", col);
+    } else if (kind === "escudo") { b.shield = 3; b.shield_until = E.f + 8 * FPS; float_text(b, "ESCUDO!", col); burst(b.x, b.y, 20, col, 3, 9, 20); }
+    else if (kind === "furia") { b.fury = 5 * FPS; float_text(b, "FÚRIA!", col); burst(b.x, b.y, 26, col, 3, 11, 20); }
+    else if (kind === "bomba") {
+      const tx = clamp(o.x + rng.uniform(-50, 50), E.AX0 + 40, E.AX1 - 40), ty = clamp(o.y + rng.uniform(-50, 50), E.AY0 + 40, E.AY1 - 40);
+      bombs.push({ x0: b.x, y0: b.y, tx, ty, x: b.x, y: b.y, start: E.f, team: i, path: [], h: 0 }); float_text(b, "BOMBA!", col);
+    } else if (kind === "clone") {
+      const a_ = atan2(o.y - b.y, o.x - b.x) + PI;
+      clones.push({ owner: b, x: b.x + cos(a_) * 120, y: b.y + sin(a_) * 120, until: E.f + 6 * FPS });
+      float_text(b, "CLONE!", col); burst(b.x, b.y, 30, col, 3, 12, 22); rings.push([b.x, b.y, b.r, 12, 16, col]);
+    }
+    ev("pu_" + kind, b.x);
+  }
+  function shield_break(u, small = false) {
+    u.shield = 0;
+    for (let k = 0; k < (small ? 10 : 22); k++) {
+      const a = crng.uniform(0, 6.28), v = crng.uniform(4, 13);
+      shards.push([u.x + cos(a) * (u.r + 18), u.y + sin(a) * (u.r + 18), cos(a) * v, sin(a) * v - 2, crng.uniform(0, 6.28), crng.uniform(-0.4, 0.4),
+        crng.uniform(6, 13), crng.choice([[150, 230, 255], [210, 245, 255], [90, 200, 255]]), crng.randint(20, 34)]);
+    }
+    rings.push([u.x, u.y, u.r + 20, 10, 12, [200, 240, 255]]);
+    if (!small) texts.push([u.x, u.y - u.r - 60, "ESCUDO QUEBROU!", [150, 230, 255], 34]);
+    ev("shield_break", u.x);
+  }
+  function update_bombs_clones() {
+    for (const bm of bombs.slice()) {
+      const t = E.f - bm.start;
+      if (t <= BOMB_LAND) {
+        const k = t / BOMB_LAND; bm.x = bm.x0 + (bm.tx - bm.x0) * k; bm.y = bm.y0 + (bm.ty - bm.y0) * k; bm.h = 4 * k * (1 - k) * 90;
+        bm.path.push([E.f, bm.x, bm.y]);
+        if (t === BOMB_LAND) { ev("bomb_land", bm.x); burst(bm.x, bm.y, 8, [160, 160, 170], 2, 6, 12); }
+      } else if (t < BOMB_LAND + BOMB_FUSE) { if ((t - BOMB_LAND) % 15 === 0) ev("bomb_tick", bm.x); }
+      else {
+        const x = bm.x, y = bm.y; bombs.splice(bombs.indexOf(bm), 1);
+        for (const u of enemies(bm.team)) {
+          const dd = hypot(u.x - x, u.y - y);
+          if (dd < BOMB_R + u.r * 0.5) {
+            const dmg = u.main ? 20 : 99;
+            const dd_ = damage(u, dmg, u.x, u.y, [255, 160, 60], ["path", bm.path.slice(), [255, 170, 60]]);
+            if (u.main) float_text(u, `-${round(dd_)}`, [255, 140, 40]);
+            if (!u.frozen) { const nx = (u.x - x) / (dd || 1), ny = (u.y - y) / (dd || 1); u.vx += nx * 22; u.vy += ny * 22; }
+          }
+        }
+        burst(x, y, 60, [255, 160, 60], 4, 18, 26); burst(x, y, 30, [255, 240, 180], 3, 12, 18); burst(x, y, 24, [90, 90, 100], 2, 8, 30);
+        rings.push([x, y, 30, 22, 18, [255, 220, 140]]); rings.push([x, y, 20, 14, 16, [255, 120, 40]]);
+        craters.push(make_crater(x, y, 62)); E.shake = max(E.shake, 20); E.flash_a = max(E.flash_a, 0.25); ev("bomb_boom", x);
+      }
+    }
+    for (const c of clones.slice()) {
+      const b = c.owner;
+      if (E.f >= c.until || b.dead || E.end_f !== null) { burst(c.x, c.y, 24, [200, 140, 255], 3, 10, 18); clones.splice(clones.indexOf(c), 1); ev("clone_off", c.x); continue; }
+      const sp = hypot(b.vx, b.vy); let tx, ty;
+      if (sp > 1) { tx = b.x - b.vx / sp * 120; ty = b.y - b.vy / sp * 120; } else { tx = b.x - 120; ty = b.y; }
+      tx += cos(E.f * 0.07) * 30; ty += sin(E.f * 0.09) * 30;
+      c.x += (tx - c.x) * 0.12; c.y += (ty - c.y) * 0.12;
+      c.x = clamp(c.x, E.AX0 + R, E.AX1 - R); c.y = clamp(c.y, E.AY0 + R, E.AY1 - R);
+      if (E.f % 3 === 0) parts.push([c.x + rng.uniform(-20, 20), c.y + rng.uniform(-20, 20), 0, -1, 12, [200, 150, 255]]);
+    }
+  }
+  function shatter(b) {
+    const cols = b.ch.SHARDS;
+    for (let k = 0; k < 18 + 6 * b.dlevel; k++) {
+      const a = crng.uniform(0, TAU), v = crng.uniform(6, 16), sz = crng.uniform(8, 18);
+      shards.push([b.x + cos(a) * b.r * 0.8, b.y + sin(a) * b.r * 0.8, cos(a) * v, sin(a) * v - 3, crng.uniform(0, 6.28), crng.uniform(-0.4, 0.4), sz, crng.choice(cols), crng.randint(28, 44)]);
+    }
+    rings.push([b.x, b.y, b.r, 10, 14, [255, 255, 255]]); b.flash = 8; E.shake = max(E.shake, 10); ev("shatter", b.x);
+  }
+  const wall_mark = E.wall_mark = (x, y, col, r, tipo = "tiro") => {
+    if (E.BROKEN) return;
+    const dl = abs(x - E.AX0), dr_ = abs(x - E.AX1), dt = abs(y - E.AY0), db = abs(y - E.AY1), m_ = min(dl, dr_, dt, db);
+    x = clamp(x, E.AX0 + 24, E.AX1 - 24); y = clamp(y, E.AY0 + 24, E.AY1 - 24); let n;
+    if (m_ === dl) { x = E.AX0; n = [1, 0]; } else if (m_ === dr_) { x = E.AX1; n = [-1, 0]; } else if (m_ === dt) { y = E.AY0; n = [0, 1]; } else { y = E.AY1; n = [0, -1]; }
+    tipo = MARK_LIFE[tipo] ? tipo : "tiro";
+    const rr = tipo === "tiro" ? max(7, min(13, r * 0.8)) : max(10, min(30, r));
+    const streaks = []; const ns = crng.randint(3, 5); for (let k = 0; k < ns; k++) streaks.push([crng.uniform(-1.2, 1.2), crng.uniform(0.9, 1.7)]);
+    const life = (MARK_LIFE[tipo] * FPS) | 0;
+    marks.push([x, y, col, rr, life, n, streaks, tipo, life, crng.random()]);
+    if (tipo === "onda") for (let k = 0; k < 10; k++) parts.push([x + crng.uniform(-40, 40) * abs(n[1]), y + crng.uniform(-40, 40) * abs(n[0]), n[0] * crng.uniform(1, 4) + crng.uniform(-2, 2), n[1] * crng.uniform(1, 4) + crng.uniform(-2, 2), 16, [170, 160, 140]]);
+    if (marks.length > 60) marks.shift();
+  };
+  const dmg_level = b => { const fr = b.hp / b.maxhp; return fr < 0.25 ? 3 : fr < 0.5 ? 2 : fr < 0.75 ? 1 : 0; };
+  E.dmg_level = dmg_level;
+  function crack(pt, nrm, power) {
+    const [x0, y0] = pt, [nx, ny] = nrm; const k = min(1.6, power / CRACK_SPEED); const lines = [];
+    const base = atan2(-ny, -nx);
+    const angs = [base - 1.45, base + 1.45]; const nn = crng.randint(3, 5); for (let i = 0; i < nn; i++) angs.push(base + crng.uniform(-1.1, 1.1));
+    angs.forEach((a, j) => {
+      const L = (j < 2 ? crng.uniform(55, 115) : crng.uniform(14, 30)) * k;
+      const pts = [[x0, y0]]; let d_ = 0, x_ = x0, y_ = y0;
+      while (d_ < L) {
+        const st = crng.uniform(6, 12); d_ += st; const aa = a + crng.uniform(-0.35, 0.35);
+        x_ += cos(aa) * st; y_ += sin(aa) * st;
+        if (j < 2) {
+          const dep = (x_ - x0) * -nx + (y_ - y0) * -ny;
+          if (dep > BW - 5) { x_ += nx * (dep - (BW - 5)); y_ += ny * (dep - (BW - 5)); }
+          if (dep < 2) { x_ -= nx * (2 - dep); y_ -= ny * (2 - dep); }
+        }
+        pts.push([x_, y_]);
+        if (j < 2 && crng.random() < 0.35) { const ba = a + crng.choice([-1, 1]) * crng.uniform(0.4, 0.9), bl = crng.uniform(5, 10); lines.push([[x_, y_], [x_ + cos(ba) * bl, y_ + sin(ba) * bl]]); }
+      }
+      lines.push(pts);
+    });
+    cracks.push({ lines, life: 4 * FPS, max: 4 * FPS, pt: [x0, y0], nrm, k });
+    for (let i = 0; i < (14 * k) | 0; i++) {
+      const a = atan2(ny, nx) + crng.uniform(-1.2, 1.2), v = crng.uniform(4, 12);
+      parts.push([x0, y0, cos(a) * v, sin(a) * v, crng.randint(14, 24), crng.choice([TH_BORDER, [200, 200, 210], [120, 120, 130]])]);
+    }
+    E.shake = max(E.shake, 6 * k); ev("crack", x0);
+  }
+  function break_arena(pt, nrm) {
+    E.BROKEN = true; E.break_f = E.f; const [x0, y0] = pt, [nx, ny] = nrm, tx = -ny, ty = nx;
+    E.hole = pt; E.AX0 = NAX0; E.AY0 = NAY0; E.AX1 = NAX1; E.AY1 = NAY1;
+    cracks.length = 0; marks.length = 0;
+    for (let i = 0; i < 90; i++) {
+      const o = crng.uniform(-170, 170), a = atan2(-ny, -nx) + crng.uniform(-1.3, 1.3) + (crng.random() < 0.3 ? PI : 0), v = crng.uniform(6, 22);
+      shards.push([x0 + tx * o, y0 + ty * o, cos(a) * v, sin(a) * v, crng.uniform(0, 6.28), crng.uniform(-0.5, 0.5), crng.uniform(10, 26), crng.choice([TH_BORDER, cmul(TH_BORDER, 0.55), cadd(TH_BORDER, 70), [150, 150, 160]]), crng.randint(40, 70)]);
+    }
+    for (let i = 0; i < 60; i++) { const a = crng.uniform(0, 6.28), v = crng.uniform(4, 16); parts.push([x0, y0, cos(a) * v, sin(a) * v, crng.randint(18, 34), crng.choice([TH_BORDER, [230, 230, 240], [120, 120, 130]])]); }
+    rings.push([x0, y0, 30, 30, 22, [255, 255, 255]]); rings.push([x0, y0, 20, 18, 18, TH_BORDER]);
+    E.shake = 30; E.flash_a = 0.55; ev("break", x0);
+  }
+  // marcas no chao: so a geometria e sorteada aqui (desenho fica no draw)
+  E.make_scorch = (p0, p1) => {
+    const [xa, ya] = p0, [xb, yb] = p1; const L = hypot(xb - xa, yb - ya) || 1, ux = (xb - xa) / L, uy = (yb - ya) / L, nx = -uy, ny = ux;
+    const band = (wid, jit, step = 14) => {
+      const top = [], bot = []; let t = 0;
+      while (t <= L) {
+        const k = min(1, t / 60, (L - t) / 40 + 0.35); const w1 = wid * k + crng.uniform(-jit, jit), w2 = wid * k + crng.uniform(-jit, jit);
+        const cx = xa + ux * t, cy = ya + uy * t; top.push([cx + nx * w1, cy + ny * w1]); bot.push([cx - nx * w2, cy - ny * w2]); t += step;
+      }
+      return top.concat(bot.reverse());
+    };
+    const ash = band(34, 9), s1 = band(20, 6), s2 = band(11, 3), s3 = band(5, 2); const dots = [];
+    for (let i = 0; i < (L / 18) | 0; i++) { const t = crng.uniform(0, L), o = crng.choice([-1, 1]) * crng.uniform(22, 40), r_ = crng.uniform(2, 6); dots.push([xa + ux * t + nx * o, ya + uy * t + ny * o, r_]); }
+    const hot = []; for (let i = 0; i < (L / 10) | 0; i++) { const t = crng.uniform(0, L), o = crng.uniform(-12, 12), r_ = crng.uniform(1.5, 3.5); hot.push([xa + ux * t + nx * o, ya + uy * t + ny * o, r_]); }
+    return { ash, s1, s2, s3, dots, hot, p0, p1, born: E.f };
+  };
+  function make_crater(x, y, r = 60) {
+    const blob = []; for (let i = 0; i < 26; i++) blob.push([cos(i * 6.28 / 26) * r * crng.uniform(0.9, 1.08), sin(i * 6.28 / 26) * r * crng.uniform(0.9, 1.08)]);
+    const sparks = []; for (let i = 0; i < 22; i++) { const a = crng.uniform(0, 6.28), dd = crng.uniform(r * 1.1, r * 1.8), rr = crng.uniform(1.5, 3.5); sparks.push([cos(a) * dd, sin(a) * dd, rr, crng.randint(150, 220)]); }
+    return { kind: "fire", x, y, r, blob, sparks, born: E.f, life: 4 * FPS };
+  }
+  function make_impact_crater(x, y, r = 60) {
+    const lines = [];
+    for (let i = 0; i < 9; i++) {
+      const a = i * 6.28 / 9 + crng.uniform(-0.25, 0.25), pts = [], L = crng.uniform(r * 1.5, r * 2.1);
+      for (const t of [0.85, 1.15, 1.45, 1.75, 2.1]) { if (t * r > L) break; const aa = a + crng.uniform(-0.12, 0.12); pts.push([cos(aa) * t * r, sin(aa) * t * r]); }
+      if (pts.length > 1) lines.push(pts);
+    }
+    const blob = []; for (let i = 0; i < 26; i++) blob.push([cos(i * 6.28 / 26) * r * crng.uniform(0.88, 1.1), sin(i * 6.28 / 26) * r * crng.uniform(0.88, 1.1)]);
+    const rocks = []; for (let i = 0; i < 14; i++) { const a = crng.uniform(0, 6.28), dd = crng.uniform(r * 1.05, r * 1.7), s_ = crng.uniform(3, 7) * r / 70; rocks.push([cos(a) * dd, sin(a) * dd, s_, [crng.randint(110, 150), crng.randint(92, 120), crng.randint(70, 90)]]); }
+    return { kind: "impact", x, y, r, lines, blob, rocks, born: E.f, life: 6 * FPS };
+  }
+  E.add_crater = (x, y, r) => {
+    x = clamp(x, E.AX0 + r * 0.6, E.AX1 - r * 0.6); y = clamp(y, E.AY0 + r * 0.6, E.AY1 - r * 0.6);
+    craters.push(make_impact_crater(x, y, r)); if (craters.length > 14) craters.shift();
+  };
+  function move(u, friction = true) {
+    if (friction) {
+      u.vx *= 0.996; u.vy *= 0.996;
+      if (hypot(u.vx, u.vy) < 6) {
+        const a_ = atan2(u.vy, u.vx) + rng.uniform(-0.6, 0.6); launch(u, a_, E.BASE_SPEED); u.boost = 12;
+        for (let i = 0; i < 14; i++) { const a2 = a_ + PI + rng.uniform(-0.5, 0.5), v = rng.uniform(4, 10); parts.push([u.x - cos(a_) * u.r, u.y - sin(a_) * u.r, cos(a2) * v, sin(a2) * v, 16, [255, 210, 80]]); }
+        ev("boost", u.x);
+      }
+    }
+    u.boost = max(0, u.boost - 1);
+    const slow_ = u.slow > 0 ? 0.55 : 1.0; if (slow_ < 1) u.slow -= 1;
+    u.x += u.vx * slow_; u.y += u.vy * slow_; let hit = false, imp = null;
+    if (u.x < E.AX0 + u.r) { imp = [abs(u.vx), [E.AX0, u.y], [1, 0]]; u.x = E.AX0 + u.r; u.vx = abs(u.vx); hit = true; }
+    if (u.x > E.AX1 - u.r) { imp = [abs(u.vx), [E.AX1, u.y], [-1, 0]]; u.x = E.AX1 - u.r; u.vx = -abs(u.vx); hit = true; }
+    if (u.y < E.AY0 + u.r) { imp = [abs(u.vy), [u.x, E.AY0], [0, 1]]; u.y = E.AY0 + u.r; u.vy = abs(u.vy); hit = true; }
+    if (u.y > E.AY1 - u.r) { imp = [abs(u.vy), [u.x, E.AY1], [0, -1]]; u.y = E.AY1 - u.r; u.vy = -abs(u.vy); hit = true; }
+    if (imp && u.main && !E.BROKEN && E.end_f === null && E.f > BREAK_MIN_T && imp[0] >= BREAK_SPEED && crng.random() < BREAK_CHANCE) {
+      break_arena(imp[1], imp[2]); const [nx_, ny_] = imp[2]; if (nx_) u.vx = -u.vx; if (ny_) u.vy = -u.vy; hit = false; imp = null;
+    }
+    if (imp && !E.BROKEN && imp[0] >= CRACK_SPEED && (u.main || u.cracks_wall)) crack(imp[1], imp[2], imp[0]);
+    if (hit && imp && u.main && E.end_f === null) hook(u, "on_wall", imp);
+    if (hit && u.main) { const sp = hypot(u.vx, u.vy) || 1, ns = min(E.MAX_SPEED * 0.8, sp * 1.12); u.vx *= ns / sp; u.vy *= ns / sp; ev("wall", u.x); }
+  }
+  for (const b of balls) hook(b, "setup");
+
+  // ============ um quadro de simulacao ============
+  E.step = function () {
+    const f = E.f;
+    if (E.end_f === null && E.cine === null) {
+      for (const b of balls) if (b.ult >= 100 && !b.frozen && !b.dead && !hookd(b, "busy", false)) {
+        E.cine = { who: b, start: f, applied: false }; b.ult = 0; ev("ult", b.x); E.ULTLOG.push([(f / FPS).toFixed(1), b.name]); break;
+      }
+    }
+    if (E.cine !== null && f - E.cine.start >= CINE) E.cine = null;
+    if (E.cine !== null && !E.cine.applied) { E.cine.applied = true; hook(E.cine.who, "ult_start"); E.shake = max(E.shake, 18); }
+    if (E.impact !== null && f - E.impact.start >= IMPACT_LEN) E.impact = null;
+    if (E.end_f === null && E.impact === null) simBlock(f);
+    for (const u_ of balls.concat(bots)) { let h_ = E.HIST.get(u_); if (!h_) E.HIST.set(u_, h_ = []); h_.push([f, u_.x, u_.y]); if (h_.length > 60) h_.splice(0, h_.length - 60); }
+    if (E.end_f === null) {
+      for (let i = 0; i < 2; i++) {
+        const b = balls[i];
+        if (b.hp <= 0) {
+          E.loser = b; E.winner = balls[1 - i]; E.end_f = f; E.zoom_c = [b.x, b.y];
+          shots.length = 0; missiles.length = 0; pups.length = 0; walls.length = 0; texts.length = 0;
+          for (const u of bots) { u.dead = true; burst(u.x, u.y, 20, [170, 175, 185], 4, 12, 18); }
+          bots.length = 0; E.loser.frozen = E.winner.frozen = 0; E.loser.boost = E.winner.boost = 0;
+          for (const b_ of balls) { b_.god = 0; b_.r = b_.base_r; b_.slow = 0; b_.frozen_spr = null; b_.nomove = b_.nocollide = b_.held = false; b_.lift = 0; hook(b_, "end"); }
+          ev("swell", E.loser.x); break;
+        }
+      }
+    } else {
+      const ph = f - E.end_f, loser = E.loser;
+      if (ph === SWELL) {
+        loser.dead = true; E.shake = 36; E.flash_a = 0.9; E.win_start = [E.winner.x, E.winner.y];
+        const cols = [loser.color, ...loser.ch.BOOM_COLS];
+        for (let i = 0; i < 170; i++) { const a_ = rng.uniform(0, 6.28), v = rng.uniform(6, 30); parts.push([loser.x, loser.y, cos(a_) * v, sin(a_) * v, rng.randint(20, 50), rng.choice(cols)]); }
+        for (let i = 0; i < 26; i++) { const a_ = rng.uniform(0, 6.28), v = rng.uniform(8, 20); parts.push([loser.x, loser.y, cos(a_) * v, sin(a_) * v, rng.randint(50, 70), rng.choice([cols[0], ...cols.slice(3)])]); }
+        rings.push([loser.x, loser.y, R * 0.8, 34, 28, [255, 255, 255]], [loser.x, loser.y, R * 0.5, 24, 34, team_col(loser)], [loser.x, loser.y, R * 0.3, 15, 40, [255, 200, 80]]);
+        ev("boom", loser.x);
+      }
+      if (ph === CELEB) ev("slam");
+      if (ph >= CELEB) hook(E.winner, "celebrate", ph - CELEB);
+      if (ph === CELEB + 8) E.shake = max(E.shake, 22);
+    }
+    for (const r_ of rings.slice()) { r_[2] += r_[3]; r_[3] *= 0.9; r_[4] -= 1; if (r_[4] <= 0) rings.splice(rings.indexOf(r_), 1); }
+    E.shake *= 0.86; E.flash_a *= 0.8;
+    filterIn(cracks, c_ => --c_.life > 0);
+    filterIn(marks, mk => --mk[4] > 0);
+    filterIn(shards, sh => { sh[0] += sh[2]; sh[1] += sh[3]; sh[3] += 0.5; sh[2] *= 0.97; sh[4] += sh[5]; sh[8] -= 1; return sh[8] > 0; });
+    filterIn(embers, e_ => { e_[4] += 0.1; e_[0] += e_[2] + sin(e_[4]) * 1.5; e_[1] += e_[3]; e_[5] -= 1; return !(e_[5] <= 0 || e_[1] < -20 || e_[1] > H + 20); });
+    for (const b_ of balls) hook(b_, "tick");
+    filterIn(bolts_, b_ => --b_[1] > 0);
+    filterIn(smoke, sm => { sm[2] += 0.9; sm[1] -= 0.6; sm[3] -= 1; return sm[3] > 0; });
+    for (const b of balls) {
+      if (E.end_f === null && !b.dead && b.hp > 0 && dmg_level(b) > b.dlevel) { b.dlevel = dmg_level(b); shatter(b); }
+      b.shown += (max(b.hp, 0) - b.shown) * 0.2; b.flash = max(0, b.flash - 1);
+      if (b.trail > b.shown) b.trail -= max(0.25, (b.trail - b.shown) * 0.025); else b.trail = b.shown;
+    }
+    for (const u of bots) u.flash = max(0, u.flash - 1);
+    filterIn(slashes, sl => --sl[5] > 0);
+    filterIn(parts, p => { p[0] += p[2]; p[1] += p[3]; p[2] *= 0.92; p[3] *= 0.92; p[4] -= 1; return p[4] > 0; });
+    filterIn(texts, tx => { tx[1] -= 2; tx[4] -= 1; return tx[4] > 0; });
+    if (E.end_f === null) for (const b of balls) if (!b.dead && b.dash) b.dash -= 1;  // (no video o rastro da investida gasta 1 por quadro)
+    if (E.impact !== null && f === E.impact.start) E.shake = max(E.shake, 30);
+    craters.length && filterIn(craters, cr => f - cr.born < cr.life);
+    scorches.length && filterIn(scorches, sc => f - sc.born < SCORCH_LIFE);
+  };
+  E.finished = () => (E.end_f !== null && E.f - E.end_f > CELEB + 4.5 * FPS) || E.f > 120 * FPS;
+
+  function simBlock(f) {
+    for (const b of balls) {
+      if (b.dead) continue;
+      if (b.frozen) {
+        b.frozen -= 1;
+        if (b.frozen === 0) {
+          [b.vx, b.vy] = b.saved_v; if (hypot(b.vx, b.vy) < E.BASE_SPEED) launch(b, rng.uniform(0, 6.28), E.BASE_SPEED);
+          burst(b.x, b.y, 16, [200, 240, 255], 3, 10, 14); ev("unfreeze", b.x);
+        }
+        continue;
+      }
+      if (b.nomove || b.held) continue;
+      move(b);
+    }
+    for (const b of balls) b.hitcd = max(0, b.hitcd - 1);
+    for (const u of bots) {
+      if (u.dead) continue;
+      const ai = u.ai || {};
+      if (u.expire !== null && f >= u.expire) { u.dead = true; burst(u.x, u.y, 26, ai.glow || [200, 200, 210], 4, 14, 20); ev("armor_off", u.x); continue; }
+      let tg = balls[1 - u.team]; if (ai.target_nearest) tg = nearest(u.team, u.x, u.y) || tg;
+      const dx = tg.x - u.x, dy = tg.y - u.y, dist = hypot(dx, dy) || 1; const acc = ai.acc ?? 0.35, vmax = ai.vmax ?? 10;
+      if (ai.orbit) { const sgn = dist > ai.orbit ? 1 : -1; u.vx += (dx / dist * sgn - dy / dist * 0.7) * acc; u.vy += (dy / dist * sgn + dx / dist * 0.7) * acc; }
+      else { u.vx += dx / dist * acc; u.vy += dy / dist * acc; }
+      if (ai.dash) {
+        u.cool += 1;
+        if (u.cool > 2 * FPS && u.dash === 0) { launch(u, atan2(dy, dx), 25); u.dash = 18; u.cool = 0; texts.push([u.x, u.y - u.r - 40, "INVESTIDA!", [255, 210, 80], 30]); ev("dash", u.x); }
+      }
+      const sp = hypot(u.vx, u.vy);
+      if (u.dash > 0) { u.dash -= 1; for (let k = 0; k < 2; k++) parts.push([u.x, u.y, -u.vx * 0.2 + rng.uniform(-2, 2), -u.vy * 0.2 + rng.uniform(-2, 2), 12, [255, 210, 80]]); }
+      else if (sp > vmax) { u.vx *= vmax / sp; u.vy *= vmax / sp; }
+      move(u, false); u.hitcd = max(0, u.hitcd - 1);
+      for (const e of enemies(u.team)) {
+        if (e.main === false && !ai.kamikaze) continue;
+        if (hypot(u.x - e.x, u.y - e.y) < u.r + e.r) {
+          if (ai.kamikaze) {
+            u.dead = true; const dk_ = ai.kamikaze; damage(e, dk_, u.x, u.y, [170, 175, 185], ["path", hist(u), [255, 160, 60]]); burst(u.x, u.y, 26, [255, 160, 60], 4, 14, 18);
+            if (e.main) float_text(e, `-${dk_}`, [200, 200, 210]); ev("botdie", u.x);
+          } else if (ai.punch && u.hitcd === 0 && e.main) {
+            const [dmg, kb] = ai.punch; const dd = hypot(e.x - u.x, e.y - u.y) || 1, nx = (e.x - u.x) / dd, ny = (e.y - u.y) / dd;
+            damage(e, dmg, (u.x + e.x) / 2, (u.y + e.y) / 2, [255, 220, 140], ["path", hist(u), [255, 220, 140]]); float_text(e, `-${dmg}`, [255, 220, 140]);
+            if (!e.frozen) { e.vx += nx * kb; e.vy += ny * kb; }
+            u.vx -= nx * 10; u.vy -= ny * 10; u.hitcd = 25; u.cool = 0; u.dash = 0;
+            rings.push([(u.x + e.x) / 2, (u.y + e.y) / 2, 20, 12, 14, [255, 230, 160]]); E.shake = max(E.shake, 8); ev("punch", u.x);
+          }
+          break;
+        }
+      }
+    }
+    { // atracao quando longe
+      const dx_ = doom.x - im.x, dy_ = doom.y - im.y, dd_ = hypot(dx_, dy_) || 1;
+      if (dd_ > 500) {
+        const pull = 0.2 + 0.35 * min(1, (f - E.last_bump) / (4 * FPS));
+        for (const [b_, sg] of [[im, 1], [doom, -1]]) if (!b_.frozen) { b_.vx += sg * dx_ / dd_ * pull; b_.vy += sg * dy_ / dd_ * pull; }
+      }
+    }
+    const units_ = balls.concat(bots).filter(u => !u.dead);
+    for (let i1 = 0; i1 < units_.length; i1++) for (let i2 = i1 + 1; i2 < units_.length; i2++) {
+      const a = units_[i1], c = units_[i2]; if (a.main && c.main) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, dist = hypot(dx, dy);
+      if (!(dist > 0 && dist < a.r + c.r)) continue;
+      const nx = dx / dist, ny = dy / dist, ov = a.r + c.r - dist;
+      const ma = a.frozen ? 0 : a.r * a.r, mc = c.frozen ? 0 : c.r * c.r; if (ma + mc === 0) continue;
+      const wa = ma ? mc / (ma + mc) : 0, wc_ = mc ? ma / (ma + mc) : 0;
+      a.x -= nx * ov * wa; a.y -= ny * ov * wa; c.x += nx * ov * wc_; c.y += ny * ov * wc_;
+      const vrel = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+      if (vrel < 0) {
+        if (ma === 0) { c.vx -= 2 * vrel * nx; c.vy -= 2 * vrel * ny; }
+        else if (mc === 0) { a.vx += 2 * vrel * nx; a.vy += 2 * vrel * ny; }
+        else { const j = -2 * vrel / (1 / ma + 1 / mc); a.vx -= j / ma * nx; a.vy -= j / ma * ny; c.vx += j / mc * nx; c.vy += j / mc * ny; }
+        if (a.team !== c.team && abs(vrel) > 6) burst(a.x + nx * a.r, a.y + ny * a.r, 6, [255, 255, 255], 3, 8, 10);
+      }
+      for (const u_ of [a, c]) { u_.x = clamp(u_.x, E.AX0 + u_.r, E.AX1 - u_.r); u_.y = clamp(u_.y, E.AY0 + u_.r, E.AY1 - u_.r); }
+    }
+    if (!im.dead && !doom.dead && !(im.nocollide || doom.nocollide || im.held || doom.held)) {
+      const a = im, c = doom, dx = c.x - a.x, dy = c.y - a.y, dist = hypot(dx, dy);
+      if (dist > 0 && dist < a.r + c.r) {
+        const nx = dx / dist, ny = dy / dist, ov = a.r + c.r - dist;
+        let ma = a.frozen ? 0 : 1, mc = c.frozen ? 0 : 1; if (ma + mc === 0) ma = mc = 1;
+        a.x -= nx * ov * ma / (ma + mc); a.y -= ny * ov * ma / (ma + mc); c.x += nx * ov * mc / (ma + mc); c.y += ny * ov * mc / (ma + mc);
+        if (!a.frozen && !c.frozen) { const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny; a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny; }
+        if (!a.frozen) { a.vx -= nx * 12; a.vy -= ny * 12; }
+        if (!c.frozen) { c.vx += nx * 12; c.vy += ny * 12; }
+        for (const b_ of [a, c]) { const sp_ = hypot(b_.vx, b_.vy); if (sp_ > E.MAX_SPEED) { b_.vx *= E.MAX_SPEED / sp_; b_.vy *= E.MAX_SPEED / sp_; } }
+        burst((a.x + c.x) / 2, (a.y + c.y) / 2, 16, [255, 255, 255], 6, 16, 14); ev("bump", (a.x + c.x) / 2); E.last_bump = f;
+        const mx_ = (a.x + c.x) / 2, my_ = (a.y + c.y) / 2;
+        if (E.end_f === null) { hook(im, "contact", doom, nx, ny, mx_, my_); if (!doom.dead && doom.hp > 0) hook(doom, "contact", im, -nx, -ny, mx_, my_); }
+      }
+    }
+    if (E.end_f === null && f >= E.next_pu) { E.next_pu += 8.0 * FPS; spawn_pu(); }
+    for (const p of pups.slice()) for (let i = 0; i < 2; i++) { const b = balls[i]; if (!b.dead && hypot(p.x - b.x, p.y - b.y) < b.r + PU_R) { pups.splice(pups.indexOf(p), 1); apply_pu(i, p.kind); break; } }
+    filterIn(walls, w => w.until > f);
+    for (const u of balls.concat(bots)) {
+      if (u.dead || u.frozen) continue;
+      for (const w of walls) {
+        if (w.owner === u.team) continue;
+        const [cx_, cy_] = seg_closest(u.x, u.y, w.p1, w.p2); const dx = u.x - cx_, dy = u.y - cy_, dist = hypot(dx, dy) || 0.01;
+        if (dist < u.r + WALL_HALF) {
+          const nx = dx / dist, ny = dy / dist; u.x = cx_ + nx * (u.r + WALL_HALF); u.y = cy_ + ny * (u.r + WALL_HALF);
+          const vn = u.vx * nx + u.vy * ny; if (vn < 0) { u.vx -= 2 * vn * nx; u.vy -= 2 * vn * ny; burst(cx_, cy_, 8, w.col, 3, 8, 12); ev("wallhit", cx_); }
+        }
+      }
+    }
+    if (E.end_f === null && f >= E.next_shot) { E.next_shot += 2.0 * FPS; if (!im.frozen) fire_basic(im); if (!doom.frozen) fire_basic(doom); }
+    if (E.end_f === null && f === E.next_shot - FPS) for (const b_ of balls) if (b_.fury && !b_.frozen) fire_basic(b_);
+    for (const b_ of balls) {
+      if (b_.fury) { b_.fury -= 1; if (rng.random() < 0.5) parts.push([b_.x + rng.uniform(-b_.r, b_.r), b_.y + rng.uniform(-b_.r, b_.r) * 0.5, rng.uniform(-1, 1), -3, 14, [255, rng.randint(60, 160), 40]]); }
+      if (b_.shield && (f >= b_.shield_until || E.end_f !== null)) shield_break(b_, true);
+    }
+    update_bombs_clones();
+    for (const b_ of balls) if (!b_.dead && E.end_f === null) hook(b_, "update");
+    for (const b_ of balls) if (b_.god && E.end_f === null) { b_.god -= 1; if (b_.god === 0) { b_.r = b_.base_r; hook(b_, "ult_end"); ev("armor_off", b_.x); } }
+    for (const u of bots) { const ai = u.ai || {}; if (u.dead || E.end_f !== null || !ai.shoot) continue; u.cool -= 1; if (u.cool <= 0) u.cool = ai.shoot(E, u); }
+    for (const s of shots.slice()) {
+      s.trail.push([s.x, s.y]); if (s.trail.length > 6) s.trail.shift(); (s.path = s.path || []).push([f, s.x, s.y]);
+      if (s.home) {
+        const tg = nearest(s.team, s.x, s.y);
+        if (tg) { const want = atan2(tg.y - s.y, tg.x - s.x); let cur = atan2(s.vy, s.vx); const sp = hypot(s.vx, s.vy); const da = pmod(want - cur + PI, TAU) - PI; cur += clamp(da, -s.home, s.home); s.vx = cos(cur) * sp; s.vy = sin(cur) * sp; }
+      }
+      s.x += s.vx; s.y += s.vy;
+      const K = E.SHOT_KINDS[s.kind];
+      if (K && K.tick) K.tick(E, s);
+      if (s.kind === "spell") { smoke.push([s.x + rng.uniform(-5, 5), s.y + rng.uniform(-5, 5), rng.uniform(6, 10), 22, 22]); if (rng.random() < 0.35) parts.push([s.x, s.y, rng.uniform(-2, 2), rng.uniform(-3, 0), 12, [190, 255, 200]]); }
+      if (blocked(s.x, s.y, s.r, s.team)) { shots.splice(shots.indexOf(s), 1); continue; }
+      let hit_u = enemies(s.team).find(u => hypot(s.x - u.x, s.y - u.y) < u.r + s.r - 2) || null;
+      if (hit_u && hit_u.main && !s.sensed) { s.sensed = 1; if (try_dodge(hit_u, "shot")) hit_u = null; }
+      if (hit_u) {
+        const dd_ = damage(hit_u, s.dmg, s.x, s.y, s.col, ["path", s.path.concat([[f, s.x, s.y]]), team_col(balls[s.team])]);
+        if (K && K.hit) K.hit(E, s, hit_u, dd_);
+        shots.splice(shots.indexOf(s), 1); continue;
+      }
+      if (!(E.AX0 < s.x && s.x < E.AX1 && E.AY0 < s.y && s.y < E.AY1)) { burst(s.x, s.y, 4, [150, 150, 170], 3, 4, 10); shots.splice(shots.indexOf(s), 1); wall_mark(s.x, s.y, s.col, s.r, s.tipo || "tiro"); }
+    }
+    for (const m of missiles.slice()) {
+      const tgt = balls[1 - m.team]; const want = atan2(tgt.y - m.y, tgt.x - m.x), da = pmod(want - m.a + PI, TAU) - PI;
+      m.a += clamp(da, -0.09, 0.09); m.trail.push([m.x, m.y]); if (m.trail.length > 12) m.trail.shift(); m.path.push([f, m.x, m.y]);
+      m.x += cos(m.a) * 16; m.y += sin(m.a) * 16; m.life -= 1;
+      const rm = () => missiles.splice(missiles.indexOf(m), 1);
+      if (blocked(m.x, m.y, 16, m.team)) { burst(m.x, m.y, 30, [255, 160, 60], 4, 14, 20); rm(); continue; }
+      if (!tgt.dead && !m.sensed && hypot(m.x - tgt.x, m.y - tgt.y) < tgt.r + 40) { m.sensed = 1; if (try_dodge(tgt, "missile")) { burst(m.x, m.y, 20, [255, 160, 60], 3, 10, 16); ev("block", m.x); rm(); continue; } }
+      if (!tgt.dead && hypot(m.x - tgt.x, m.y - tgt.y) < tgt.r + 14) {
+        const dd_ = damage(tgt, 18, m.x, m.y, [255, 160, 60], ["path", m.path.concat([[f, m.x, m.y]]), [255, 160, 60]]); tgt.flash = 8; float_text(tgt, `-${round(dd_)}`, [255, 120, 40]);
+        burst(m.x, m.y, 40, [255, 160, 60], 4, 16, 24); ev("explode", m.x); rm(); continue;
+      }
+      const out = !(E.AX0 < m.x && m.x < E.AX1 && E.AY0 < m.y && m.y < E.AY1);
+      if (m.life <= 0 || out) { burst(m.x, m.y, 20, [255, 160, 60], 3, 10, 16); ev("block", m.x); rm(); if (out) wall_mark(m.x, m.y, [255, 150, 50], 22, "explosao"); }
+    }
+    filterIn(bots, u => !u.dead);
+  }
+  E.ULT_NAME = [CH[0].ULT_NAME, CH[1].ULT_NAME];
+  E.dims = { OAX0, OAY0, OAX1, OAY1, NAX0, NAY0, NAX1, NAY1, BW, WALL_HALF, PU_R, BOMB_LAND, BOMB_FUSE, BOMB_R };
+  return E;
+}
+const SCORCH_LIFE = (3.5 * FPS) | 0;
+function filterIn(arr, keep) { let j = 0; for (let i = 0; i < arr.length; i++) if (keep(arr[i])) arr[j++] = arr[i]; arr.length = j; }

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bolinha Bugada: arena ao vivo</title>
+<meta name="claude:search" content="Versão jogável no navegador do minigame de batalha de bolinhas: escolha dois lutadores, digite uma seed e assista à luta ao vivo em tela vertical. Mostra barra de vida e de ultimate, power-ups, golpes especiais, marcas na parede, câmera lenta no golpe final e tela de vencedor, com sons sintetizados. Parecido com vídeos de 'ball battle' e simuladores de luta automática.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0c12;--panel:#151722;--line:#2a2d3d;--ink:#eef0f6;--dim:#9aa0b4;--acc:#ffcd28;--hot:#ff5a46}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#setup{max-width:560px;margin:0 auto;padding:18px 16px 28px}
+h1{font-weight:900;font-size:34px;line-height:1.05;margin:6px 0 4px;letter-spacing:-.01em}
+h1 span{color:var(--acc)}
+.sub{color:var(--dim);margin:0 0 18px;font-size:15px}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 12px 14px;margin-bottom:12px}
+.side h2{font-size:15px;font-weight:900;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.side h2 b{font-size:13px;color:var(--dim);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pick{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 10px;border-radius:12px;border:2px solid transparent;background:#1d2030;min-height:44px}
+.pick canvas{width:56px;height:56px}
+.pick span{font-size:12px;font-weight:900;text-align:center;line-height:1.15}
+.pick[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,#1d2030)}
+.pick:disabled{opacity:.3;cursor:not-allowed}
+.vs{text-align:center;font-weight:900;color:var(--acc);font-size:20px;margin:-4px 0 8px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seed{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.seed label{font-weight:900;font-size:15px}
+.seed input[type=number]{width:120px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 12px;font-size:18px;font-weight:900}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1d2030;font-weight:900;font-size:15px}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.go{width:100%;height:58px;border:0;border-radius:16px;background:var(--acc);color:#1a1405;font-weight:900;font-size:22px;letter-spacing:.02em;margin-top:6px}
+.note{color:var(--dim);font-size:13px;margin:10px 0 0}
+#arena{display:none;position:fixed;inset:0;background:#000;flex-direction:column;align-items:center;justify-content:center}
+#arena.on{display:flex}
+#cv{display:block;height:calc(100dvh - 64px - env(safe-area-inset-bottom));max-width:100vw;aspect-ratio:9/16;object-fit:contain;touch-action:manipulation}
+.bar{height:64px;display:flex;gap:8px;align-items:center;justify-content:center;padding:0 8px;width:100%;max-width:560px}
+.bar .btn{flex:1;min-width:0;padding:0 8px;background:#151722}
+.bar .btn[aria-pressed=true]{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+#end{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);width:min(92vw,420px);background:rgba(15,17,25,.94);border:1px solid var(--line);border-radius:18px;padding:14px;display:none}
+#end.on{display:block}
+#end p{margin:0 0 10px;font-weight:900;font-size:18px;text-align:center}
+#end .row{justify-content:center}
+#end .btn{flex:1}
+#load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:var(--acc);background:rgba(0,0,0,.6)}
+#load.on{display:flex}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="setup">
+  <h1>Bolinha <span>Bugada</span></h1>
+  <p class="sub">Escolha dois lutadores e uma seed. A luta roda ao vivo, com o mesmo motor dos vídeos.</p>
+  <div class="side"><h2>Lado esquerdo <b id="nameA"></b></h2><div class="grid" id="gridA"></div></div>
+  <div class="vs">VS</div>
+  <div class="side"><h2>Lado direito <b id="nameB"></b></h2><div class="grid" id="gridB"></div></div>
+  <div class="seed">
+    <div class="row"><label for="seed">Seed</label><input id="seed" type="number" min="1" max="999999" value="7" inputmode="numeric"><button class="btn" id="rand" type="button">Sortear</button></div>
+    <div class="row">
+      <label class="tog"><input type="checkbox" id="snd" checked> Som</label>
+      <label class="tog"><input type="checkbox" id="bal" checked> Equilibrar dano</label>
+    </div>
+    <p class="note" id="balnote">Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%.</p>
+  </div>
+  <button class="go" id="go" type="button">LUTAR</button>
+  <p class="note">A seed muda a luta, o vencedor e a cor da arena. As seeds daqui não dão a mesma luta que a mesma seed no motor em Python.</p>
+</section>
+<section id="arena" aria-label="Luta">
+  <canvas id="cv" width="1080" height="1920"></canvas>
+  <div id="load">Preparando a luta…</div>
+  <div id="end"><p id="endtxt"></p><div class="row"><button class="btn" id="again" type="button">Revanche</button><button class="btn" id="next" type="button">Outra seed</button><button class="btn" id="back2" type="button">Trocar</button></div></div>
+  <div class="bar">
+    <button class="btn" id="back" type="button">Voltar</button>
+    <button class="btn" id="pause" type="button" aria-pressed="false">Pausar</button>
+    <button class="btn" id="spd" type="button">1x</button>
+    <button class="btn" id="mute" type="button" aria-pressed="false">Som</button>
+  </div>
+</section>
+<script src="core.js"></script>
+<script src="sprites.js"></script>
+<script src="engine.js"></script>
+<script src="draw.js"></script>
+<script src="chars.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
