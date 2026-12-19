@@ -526,6 +526,7 @@ function drawFrame(E, ctx, view) {
   }
   const placed_ = [];
   for (const tx of E.texts) {
+    if (!/^[-+]\d/.test(tx[2])) continue; // so numeros de dano/cura na arena
     const tw_ = dr.textlength(tx[2], FSM); let y_ = tx[1]; const x_ = clamp(tx[0], tw_ / 2 + 14, W - tw_ / 2 - 14);
     for (let i = 0; i < 8; i++) { if (placed_.some(([px_, py_, pw_]) => abs(x_ - px_) < (tw_ + pw_) / 2 + 6 && abs(y_ - py_) < 46)) y_ -= 46; else break; }
     placed_.push([x_, y_, tw_]); dr.text(x_, y_, tx[2], FSM, tx[3], "mm", 5, [10, 11, 18]);
