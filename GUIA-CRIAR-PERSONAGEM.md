@@ -66,9 +66,10 @@ entrar de verdade, registre do mesmo jeito num arquivo carregado pelo
 
 | Peça | Opções |
 |---|---|
-| `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes` |
-| `boca` | `sorriso`, `reta`, `dentes`, `aberta`, `presas` |
-| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `faixa`, `mascara`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos` |
+| `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes`, `vermelhos` (fundo preto, pupila vermelha) |
+| `boca` | `sorriso`, `sorriso_lado`, `reta`, `dentes`, `aberta`, `presas` |
+| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos` |
+| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado` |
 
 Chifres, orelhas e antenas nascem atrás da bolinha, presos na curva do corpo.
 Mantenha o desenho simples: uma ou duas marcas fortes reconhecem o personagem
@@ -98,6 +99,11 @@ Modificadores que combinam com qualquer golpe de dano:
 - `lentidao: 1.5` — o alvo fica lento por 1,5s ao ser atingido.
 - `roubo: 0.3` — 30% do dano causado vira vida sua.
 - `empurrao: 14` — joga o alvo para longe ao acertar.
+- `desenho: "carta"` — o tiro vira uma carta branca girando, com naipe na cor
+  do golpe (dourada quando a passiva `sorte` acerta).
+- `sequencia: 0.33` — os tiros saem um por um, a cada 0,33s, mirando de novo
+  a cada tiro; `ultimoDano`/`ultimoEmpurrao` deixam o último mais forte
+  (é assim que funciona a ULT Royal Flush do Gambit, em `personagem-gambit.js`).
 
 Cuidado com golpe defensivo como **normal**: `cura`, `escudo` e `aliado`
 rodam a cada 2s, então use valores pequenos (a base já reduz os padrões
@@ -116,6 +122,8 @@ nesse slot e limita ajudantes ativos a 4), senão a luta não acaba.
 | `resistencia` | recebe menos dano | `reducao` (0.1 = −10%) |
 | `roubo_de_vida` | parte do dano causado vira vida | `fracao` (0.15) |
 | `carga_ult` | a ULT carrega mais rápido ao causar dano | `bonus` (0.12) |
+| `sorte` | chance de o tiro virar crítico dourado | `chance` (0.15), `multiplicador` (2) |
+| `velocidade` | anda um pouco mais rápido que o padrão | `extra` (0.08 = +8%) |
 
 ## 5. Testar e equilibrar
 
@@ -182,9 +190,13 @@ vira cura) e `marca` (tiro/onda/corte/magia/teia/raio/explosao).
 Passivas: `regeneracao` (`por_segundo`), `furia` (`dano_extra` com vida
 baixa), `escudo_periodico` (`intervalo` em s **ou** `a_cada_vida`, ex.
 0,25), `desvio` (`chance`), `resistencia` (`reducao`), `roubo_de_vida`
-(`fracao`). Rosto: olhos bravos/redondos/lentes/fechados, boca
-sorriso/reta/dentes/aberta, detalhe nenhum/cabelo/chifres/orelhas/mascara/
-faixa. Erro de digitação para com mensagem em português dizendo o que
+(`fracao`), `sorte` (`chance`, `multiplicador`), `velocidade` (`extra`).
+Tiros aceitam `desenho: "carta"`, `sequencia`, `dano_ultimo`,
+`empurrao_ultimo`, `area_raio`/`area_dano`; personagem aceita `cor_time`,
+`cor_borda` e `ficha`. Rosto: olhos bravos/redondos/lentes/fechados/
+vermelhos, boca sorriso/sorriso_lado/reta/dentes/aberta, detalhe
+nenhum/cabelo/chifres/orelhas/mascara/faixa/capuz, mais `detalhe2:
+"cabelo_espetado"` com `cor_detalhe2`. Exemplo completo: `chars/gambit.py`. Erro de digitação para com mensagem em português dizendo o que
 corrigir.
 
 Para testar no motor, na pasta `pacote-jocasta/motor/`:

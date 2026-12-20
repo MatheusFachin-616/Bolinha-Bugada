@@ -19,9 +19,14 @@
 // Tipos de golpe (normal, especial e ULT): "tiro", "perseguidor", "rajada",
 // "soco", "area", "escudo", "cura", "lentidao", "aliado" e "transformacao"
 // (esta ultima so na ULT). Passivas: "regeneracao", "furia",
-// "escudo_periodico", "desvio", "resistencia", "roubo_de_vida", "carga_ult".
+// "escudo_periodico", "desvio", "resistencia", "roubo_de_vida", "carga_ult",
+// "sorte" (chance de tiro critico dourado) e "velocidade" (anda mais rapido).
 // Parametros comuns: nome, dano, cooldown (s, no especial), velocidade, cor,
-// quantidade, raio, duracao (s), empurrao, lentidao (s), roubo (0 a 1).
+// quantidade, raio, duracao (s), empurrao, lentidao (s), roubo (0 a 1),
+// desenho: "carta" (projetil carta girando), sequencia (s entre tiros),
+// ultimoDano/ultimoEmpurrao (ultimo tiro da sequencia mais forte),
+// areaRaio/areaDano (explosao ao acertar). Personagem: corTime (HUD/tema,
+// se diferente da cor do corpo) e corBorda.
 // Guia completo: GUIA-CRIAR-PERSONAGEM.md
 "use strict";
 
@@ -61,6 +66,8 @@ const BB_BASE_PASSIVAS = {
   resistencia: "resistencia", armadura: "resistencia",
   roubo_de_vida: "roubo_de_vida", roubo: "roubo_de_vida", vampirismo: "roubo_de_vida",
   carga_ult: "carga_ult", ult_rapida: "carga_ult",
+  sorte: "sorte", critico: "sorte",
+  velocidade: "velocidade", rapido: "velocidade",
 };
 function bbBaseErro(msg) { throw new Error("[base de personagem] " + msg); }
 function bbBaseGolpe(cfg, slot) {
@@ -82,15 +89,19 @@ function bbBasePassivas(cfg) {
 }
 
 // ---------- rosto simples por descricao ----------
-// olhos: bravos | redondos | lentes | fechados | brilhantes
-// boca:  sorriso | reta | dentes | aberta | presas
-// detalhe (na cor secundaria): nenhum | cabelo | faixa | mascara | chifres |
-//         orelhas | antenas | estrela | espinhos
+// olhos: bravos | redondos | lentes | fechados | brilhantes | vermelhos
+//        (fundo preto, pupila vermelha)
+// boca:  sorriso | sorriso_lado | reta | dentes | aberta | presas
+// detalhe (na cor secundaria): nenhum | cabelo | faixa | mascara | capuz |
+//         chifres | orelhas | antenas | estrela | espinhos
+// detalhe2 + corDetalhe2: segunda peca por cima (ex.: cabelo_espetado)
 // Tambem aceita rosto como funcao (d, P, q, cores) para desenho livre.
 function bbBaseFace(rosto, cor, sec) {
   const det = sec || bbBaseDetail(cor);
+  const det2 = rosto.corDetalhe2 ? bbBaseCor(rosto.corDetalhe2, det) : det;
   const olhos = bbBaseNorm(rosto.olhos || "bravos"), boca = bbBaseNorm(rosto.boca || "sorriso");
   const detalhe = bbBaseNorm(rosto.detalhe || "nenhum");
+  const detalhe2 = bbBaseNorm(rosto.detalhe2 || "nenhum");
   const escuro = [22, 24, 34];
   const face = (d, P, q) => {
     const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
@@ -100,12 +111,19 @@ function bbBaseFace(rosto, cor, sec) {
     } else if (detalhe === "faixa") {
       d.polygon([P(-62, -46), P(62, -46), P(58, -22), P(-58, -22)], det);
       d.polygon([P(-10, -46), P(10, -46), P(0, -24)], bbBaseShade(det, 0.8));
+    } else if (detalhe === "capuz") {
+      // laterais + faixa fina na testa, rosto livre no meio (padrao Gambit)
+      for (const sx of [-1, 1]) d.polygon([P(sx * 52, -36), P(sx * 54, 26), P(sx * 36, 38), P(sx * 38, -8), P(sx * 30, -26)], det);
+      d.polygon([P(-52, -44), P(52, -44), P(50, -22), P(24, -27), P(0, -23), P(-24, -27), P(-50, -22)], det);
     } else if (detalhe === "mascara") {
       d.chord(b(-64, -82, 64, 14), 180, 360, det);
       d.rect(b(-64, -20, 64, -8), det);
     } else if (detalhe === "estrela") {
       const pts = []; for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, rr = k % 2 ? 8 : 19; pts.push(P(cos(a) * rr, -40 + sin(a) * rr)); }
       d.polygon(pts, det, bbBaseShade(det, 0.7), 1);
+    }
+    if (detalhe2 === "cabelo_espetado") {
+      d.polygon([P(-50, -34), P(-46, -52), P(-30, -42), P(-20, -56), P(-6, -44), P(6, -58), P(18, -44), P(32, -54), P(42, -42), P(50, -50), P(50, -34)], det2);
     }
     // olhos
     for (const sx of [-1, 1]) {
@@ -114,6 +132,9 @@ function bbBaseFace(rosto, cor, sec) {
         d.polygon(pts, escuro);
         const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
         d.polygon(pts.map(([x, y]) => [cx + (x - cx) * 0.76, cy + (y - cy) * 0.7]), [250, 250, 255]);
+      } else if (olhos === "vermelhos") {
+        d.ellipse(b(sx * 23 - 12, -12, sx * 23 + 12, 5), [15, 12, 18]);
+        d.ellipse(b(sx * 23 - 5, -8, sx * 23 + 5, 2), [255, 35, 35]);
       } else if (olhos === "fechados") {
         d.arc(b(sx * 22 - 13, -24, sx * 22 + 13, 2), 15, 165, escuro, Lq(q, 5));
       } else if (olhos === "brilhantes") {
@@ -131,7 +152,8 @@ function bbBaseFace(rosto, cor, sec) {
       }
     }
     // boca
-    if (boca === "reta") d.line([P(-14, 26), P(14, 26)], escuro, Lq(q, 5));
+    if (boca === "sorriso_lado") d.line([P(-13, 24), P(4, 29), P(15, 21)], [120, 70, 45], Lq(q, 4));
+    else if (boca === "reta") d.line([P(-14, 26), P(14, 26)], escuro, Lq(q, 5));
     else if (boca === "aberta") { d.ellipse(b(-17, 12, 17, 42), [90, 20, 25]); d.ellipse(b(-10, 28, 10, 40), [200, 80, 90]); }
     else if (boca === "dentes" || boca === "presas") {
       d.rrect(b(-28, 14, 28, 40), Lq(q, 8), [80, 18, 28]);
@@ -167,7 +189,8 @@ function criarPersonagem(cfg) {
   const tamanho = ["pequeno", "medio", "grande"].includes(bbBaseNorm(cfg.tamanho)) ? bbBaseNorm(cfg.tamanho) : "medio";
   const cor = bbBaseCor(cfg.cor, [150, 90, 230]);
   const sec = cfg.corSecundaria == null ? null : bbBaseCor(cfg.corSecundaria, null);
-  const COLOR = bbBaseBright(cor);
+  const COLOR = bbBaseBright(cfg.corTime ? bbBaseCor(cfg.corTime, cor) : cor);
+  const corBorda = cfg.corBorda ? bbBaseCor(cfg.corBorda, null) : null;
   const normal = bbBaseGolpe(cfg.normal, "normal");
   const especial = bbBaseGolpe(cfg.especial, "especial");
   const ult = bbBaseGolpe(cfg.ult, "ult");
@@ -191,7 +214,7 @@ function criarPersonagem(cfg) {
     const k = pmod(round(ang / TAU * 24), 24), key = (god ? "g" : "n") + "|" + r + "|" + k;
     if (sprCache[key]) return sprCache[key];
     const body = god ? [bbBaseTint(ultCol, 0.25), bbBaseShade(ultCol, 0.72)] : [bbBaseTint(cor, 0.07), bbBaseShade(cor, 0.74)];
-    return sprCache[key] = make_face_ball(body, god ? ultCol : bbBaseEdge(cor), god ? ultCol : bbBaseEdge(cor),
+    return sprCache[key] = make_face_ball(body, god ? ultCol : (corBorda || bbBaseEdge(cor)), god ? ultCol : COLOR,
       faceFn, dirAng(k), r, spikes, behindFn);
   }
   function spriteAliado(ang, r) {
@@ -215,18 +238,34 @@ function criarPersonagem(cfg) {
       alvo.vx += cos(ang) * golpe.empurrao; alvo.vy += sin(ang) * golpe.empurrao;
     }
   }
-  function atirar(E, me, ox, oy, ang, golpe, mult) {
+  function atirar(E, me, ox, oy, ang, golpe, mult, ultimo = false) {
     const vel = golpe.velocidade ?? 26, r = golpe.raio ?? 13;
     const colTiro = bbBaseCor(golpe.cor, bbBaseTint(cor, 0.55));
+    // passiva "sorte": chance de o tiro virar critico dourado
+    const pSorte = passivas.find(p => p.tipo === "sorte");
+    const sorte = !!(pSorte && E.rng.random() < (pSorte.chance ?? 0.15));
+    let dano = (golpe.dano ?? 7) * mult;
+    if (sorte) dano *= pSorte.multiplicador ?? 2;
+    if (ultimo && golpe.ultimoDano != null) dano = golpe.ultimoDano * mult * (sorte ? (pSorte.multiplicador ?? 2) : 1);
+    const gFinal = ultimo && golpe.ultimoEmpurrao != null ? { ...golpe, empurrao: golpe.ultimoEmpurrao } : golpe;
     E.shots.push({
       x: ox + cos(ang) * (me.r * 0.8), y: oy + sin(ang) * (me.r * 0.8),
       vx: cos(ang) * vel, vy: sin(ang) * vel, team: me.team,
-      col: colTiro, glow: bbBaseCor(golpe.brilho, COLOR),
-      dmg: (golpe.dano ?? 7) * mult, r, trail: [],
+      col: sorte ? [255, 240, 250] : colTiro,
+      glow: sorte ? [255, 210, 80] : bbBaseCor(golpe.brilho, COLOR),
+      dmg: dano, r, trail: [],
       home: golpe.tipo === "perseguidor" ? (golpe.curva ?? 0.09) : 0,
       kind: kindTiro, tipo: golpe.tipoMarca || (golpe.tipo === "perseguidor" ? "magia" : "tiro"),
-      base: { golpe, dono: me },
+      base: { golpe: gFinal, dono: me, sorte, ultimo, rot: E.rng.uniform(0, 6.28) },
     });
+    if (sorte) E.ev("sorte", ox);
+  }
+  // sequencia: tiros um por um (ex.: ULT Royal Flush do Gambit)
+  function sequenciar(E, me, golpe, mult, ox, oy) {
+    const qtd = golpe.quantidade ?? 1;
+    const st = estado(me);
+    for (let i = 0; i < qtd; i++)
+      st.fila.push({ frame: E.f + round(i * (golpe.sequencia ?? 0.33) * E.FPS), golpe, mult, ultimo: i === qtd - 1 });
   }
   function area(E, me, golpe, mult) {
     const foe = E.foe_of(me);
@@ -288,14 +327,16 @@ function criarPersonagem(cfg) {
     switch (golpe.tipo) {
       case "tiro": case "perseguidor": {
         golpe = { dano: golpe.tipo === "perseguidor" ? 6 : 7, ...golpe };
+        if (golpe.sequencia) { sequenciar(E, me, golpe, mult, ox, oy); E.ev(golpe.som || "repulsor", ox); break; }
         const qtd = golpe.quantidade ?? 1, abertura = golpe.abertura ?? 0.14;
         const base = mirar(E, me, ox, oy);
-        for (let i = 0; i < qtd; i++) atirar(E, me, ox, oy, base + (i - (qtd - 1) / 2) * abertura, golpe, mult);
+        for (let i = 0; i < qtd; i++) atirar(E, me, ox, oy, base + (i - (qtd - 1) / 2) * abertura, golpe, mult, i === qtd - 1 && qtd > 1);
         E.ev(golpe.som || "repulsor", ox);
         break;
       }
       case "rajada": {
         golpe = { dano: pad(4, 5), ...golpe };
+        if (golpe.sequencia) { sequenciar(E, me, golpe, mult, ox, oy); E.ev(golpe.som || "repulsor", ox); break; }
         const qtd = golpe.quantidade ?? 5, abertura = golpe.abertura ?? 0.2;
         const base = mirar(E, me, ox, oy);
         for (let i = 0; i < qtd; i++) atirar(E, me, ox, oy, base + (i - (qtd - 1) / 2) * abertura, golpe, mult);
@@ -349,7 +390,7 @@ function criarPersonagem(cfg) {
     NAME: nome.toUpperCase(), SIZE: tamanho, COLOR, BODY: bbBaseShade(cor, 0.85),
     BOOM_COLS: [bbBaseTint(cor, 0.55), [255, 255, 255], bbBaseShade(cor, 0.6)],
     SHARDS: [cor, bbBaseShade(cor, 0.55), bbBaseTint(cor, 0.6), [255, 255, 255]],
-    THEME: [COLOR, bbBaseShade(cor, 0.24), bbBaseShade(cor, 0.13), bbBaseShade(cor, 0.09)],
+    THEME: [COLOR, bbBaseShade(COLOR, 0.24), bbBaseShade(COLOR, 0.13), bbBaseShade(COLOR, 0.09)],
     FICHA: cfg.ficha || [
       `${normal.nome} · 2s`,
       `${especial.nome} · ${cdEspecial}s`,
@@ -365,14 +406,27 @@ function criarPersonagem(cfg) {
           proxEspecial: E.f + round((especial.atrasoInicial ?? max(2, cdEspecial - 2)) * E.FPS),
           socoAte: 0, socoGolpe: null, socoMult: 1, socoAcertou: new Set(),
           ultAte: 0, efeitoProx: Infinity,
-          escudoProx: E.f + 5 * E.FPS, escudoNivel: 0,
+          escudoProx: E.f + 5 * E.FPS, escudoNivel: 0, fila: [],
         },
       };
       // desenho/acerto dos tiros desta base (kind proprio, sem colidir)
       E.SHOT_KINDS[kindTiro] = {
+        tick(E2, s) { if (s.base.golpe.desenho === "carta") s.base.rot += 0.35; },
         draw(E2, s, ctx, dr) {
           s.trail.forEach(([tx, ty], j) => { const rr = s.r * (0.3 + j * 0.12); dr.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], s.glow); });
-          paste_c(ctx, orb(s.r, s.col, s.glow), s.x, s.y);
+          if (s.base.golpe.desenho === "carta") {
+            // carta branca girando, naipe de espadas na cor do brilho
+            ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.base.rot || 0);
+            const w = s.r * 1.25, h = s.r * 1.8, naipe = s.base.sorte ? [200, 140, 20] : bbBaseCor(s.base.golpe.cor, COLOR);
+            dr.rrect([-w - 5, -h - 5, w + 5, h + 5], 8, [...s.glow, 90]);
+            dr.rrect([-w, -h, w, h], 6, [255, 250, 252], s.glow, 3);
+            dr.polygon([[0, -h * 0.55], [w * 0.45, 0], [-w * 0.45, 0]], naipe);
+            dr.ellipse([-w * 0.5, -h * 0.15, 0, h * 0.25], naipe);
+            dr.ellipse([0, -h * 0.15, w * 0.5, h * 0.25], naipe);
+            dr.polygon([[-w * 0.16, h * 0.5], [w * 0.16, h * 0.5], [0, h * 0.1]], naipe);
+            if (s.base.ultimo) dr.text(0, -h - 14, "A", 20, [255, 210, 80], "mm", 4, [10, 11, 18]);
+            ctx.restore();
+          } else paste_c(ctx, orb(s.r, s.col, s.glow), s.x, s.y);
         },
         hit(E2, s, u, dd) {
           const dono = s.base.dono, golpe = s.base.golpe;
@@ -405,7 +459,7 @@ function criarPersonagem(cfg) {
       }
     },
     ult_end(E, me) { E.burst(me.x, me.y, 26, ultCol, 3, 10, 16); },
-    ult_active(E, me) { return me.god > 0 || E.f < estado(me).ultAte; },
+    ult_active(E, me) { return me.god > 0 || E.f < estado(me).ultAte || estado(me).fila.length > 0; },
     busy(E, me) { return E.f < estado(me).socoAte - 6; },
     dodge(E, me) {
       const p = passivas.find(p => p.tipo === "desvio");
@@ -451,6 +505,17 @@ function criarPersonagem(cfg) {
     },
     update(E, me) {
       const st = estado(me), f = E.f;
+      // tiros em sequencia (um por um, mirando de novo a cada tiro)
+      while (st.fila.length && f >= st.fila[0].frame && E.end_f === null && !me.dead) {
+        const item = st.fila.shift();
+        if (!me.frozen && !me.held) atirar(E, me, me.x, me.y, mirar(E, me, me.x, me.y), item.golpe, item.mult, item.ultimo);
+      }
+      // passiva "velocidade": mantem o passo um pouco acima do padrao
+      const pVel = passivas.find(p => p.tipo === "velocidade");
+      if (pVel && !me.frozen && !me.held && !me.dead && E.end_f === null) {
+        const sp = hypot(me.vx, me.vy), alvo = E.BASE_SPEED * (1 + (pVel.extra ?? 0.08));
+        if (sp > 1 && sp < alvo) { me.vx *= alvo / sp; me.vy *= alvo / sp; }
+      }
       // especial no cooldown
       if (f >= st.proxEspecial && E.end_f === null && !me.dead) {
         if (me.frozen || me.held) st.proxEspecial = f + 15;
@@ -515,7 +580,7 @@ function criarPersonagem(cfg) {
         E.parts.push([E.rng.uniform(150, E.W - 150), E.AY1 - 40, E.rng.uniform(-2, 2), E.rng.uniform(-14, -6), 34, E.rng.choice(C.BOOM_COLS)]);
     },
     draw_win: raysWin(COLOR),
-    end(E, me) { const st = estado(me); st.socoAte = 0; st.efeitoProx = Infinity; },
+    end(E, me) { const st = estado(me); st.socoAte = 0; st.efeitoProx = Infinity; st.fila = []; },
   };
   return C;
 }
