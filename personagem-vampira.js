@@ -25,12 +25,12 @@ registrarPersonagem({
   // avanca voando e soca ao encostar, a cada 2s (dano na escala atual do
   // site: ficha 8, manual 13)
   normal: {
-    tipo: "soco", nome: "Soco Supersônico", dano: 13, velocidade: 34, empurrao: 20,
+    tipo: "soco", nome: "Soco Supersônico", dano: 13.5, velocidade: 34, empurrao: 20,
   },
   // encosta, agarra por 0,8s, drena e rouba o especial do inimigo:
   // usa uma vez ~2s depois (validade 8s), com 70% do dano original
   especial: {
-    tipo: "roubo_especial", nome: "Toque Absorvente", dano: 15, cura: 15,
+    tipo: "roubo_especial", nome: "Toque Absorvente", dano: 15.5, cura: 15,
     cooldown: 6, velocidade: 36, agarrar: 0.8,
     fracaoDano: 0.7, usarApos: 2, validade: 8,
   },

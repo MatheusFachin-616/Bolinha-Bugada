@@ -238,7 +238,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- HULK ----------------
 (() => {
   const COLOR = [110, 220, 80], ULT_COL = [60, 255, 80], GOD_R = 116;
-  const CLAP_DMG = 3.4, CLAP_DMG_G = 5, STOMP_DMG = 10.5, STOMP_DMG_G = 14, STOMP_CD = 6.0, PUNCH = 7.8, PUNCH_G = 11, SLAM_DMG = 7.2, SLAM_N = 4, GOD_RESIST = 0.85;  // revisao 20/12: tapao 2->3.4/3.5->5, pisao 7->10.5/10->14, soco 5->7.8/8->11, batida ULT 5->7.2 (8% de vitoria, dano 125)
+  const CLAP_DMG = 3.3, CLAP_DMG_G = 4.9, STOMP_DMG = 10.2, STOMP_DMG_G = 13.6, STOMP_CD = 6.0, PUNCH = 7.6, PUNCH_G = 10.7, SLAM_DMG = 7.0, SLAM_N = 4, GOD_RESIST = 0.85;  // revisao 20/12: tapao 2->3.4/3.5->5, pisao 7->10.5/10->14, soco 5->7.8/8->11, batida ULT 5->7.2 (8% de vitoria, dano 125)
   const REGEN = 1.35, FURY_MAX = 0.6, BERSERK_HP = 0.4;  // regen 0.8->1.35, furia +50%->+60%
   const BALL = {}, GOD = {};
   let qid = 1;
@@ -406,7 +406,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- WOLVERINE ----------------
 (() => {
   const COLOR = [250, 205, 40];
-  const DASH_DMG = 12.5, TOUCH_DMG = 7.2, XCUT_DMG = 18.5, XCUT_CD = 6.0, CARC_HITS = 8, CARC_DMG = 6.5, CARC_THROW = 9, CARC_JUMP = 16, CARC_GRAB = 42;  // revisao 20/12: colisao 5->7.2, investida 9->12.5, corte X 14->18.5, ULT 8x5+6 -> 8x6.5+9 (8%)
+  const DASH_DMG = 12.8, TOUCH_DMG = 7.35, XCUT_DMG = 18.8, XCUT_CD = 6.0, CARC_HITS = 8, CARC_DMG = 6.5, CARC_THROW = 9, CARC_JUMP = 16, CARC_GRAB = 42;  // revisao 20/12: colisao 5->7.2, investida 9->12.5, corte X 14->18.5, ULT 8x5+6 -> 8x6.5+9 (8%)
   const REGEN = 1.6, FURY_MAX = 0.6, BERSERK_HP = 0.4;  // fator de cura: regen 0.8->1.6, furia +50%->+60%
   const BALL = {}, BERS = {};
   const busy = (E, me) => me.st.xcut !== null || me.st.carc !== null;
@@ -514,7 +514,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- HOMEM-ARANHA ----------------
 (() => {
   const COLOR = [240, 70, 75];
-  const WEB_DMG = 7.8, WEB_SLOW = 2.0, SWING_DMG = 17, SWING_CD = 6.0, COMBO_HITS = 10, COMBO_DMG = 4, COMBO_FINAL = 12, PUNCH = 4, DODGE = 0.20, CARC_SHOOT = 9, COMBO_T = 8;  // revisao 20/12: teia 7->7.8, balanco 16->17, chute final ULT 10->12
+  const WEB_DMG = 8.55, WEB_SLOW = 2.0, SWING_DMG = 18, SWING_CD = 6.0, COMBO_HITS = 10, COMBO_DMG = 4.3, COMBO_FINAL = 12.5, PUNCH = 4, DODGE = 0.20, CARC_SHOOT = 9, COMBO_T = 8;  // revisao 20/12: teia 7->7.8, balanco 16->17, chute final ULT 10->12
   const BALL = {}, COCOON = {};
   const busy = (E, me) => me.st.swing !== null || me.st.combo !== null;
   function cocoon_spr(r) {
@@ -688,7 +688,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- VENOM ----------------
 (() => {
   const COLOR = [225, 225, 240], GOD_R = 116;
-  const TENT_DMG = 5.4, TENT_RANGE = 430, TENT_PULL = 15, BITE_DMG = 15, BITE_HEAL = 6, BITE_CD = 6.0, PUNCH = 7, PUNCH_G = 9, SYMB_HEAL = 2, GOD_TENT_DMG = 4;  // revisao 20/12: tentaculo 5->5.4, mordida 14->15
+  const TENT_DMG = 5.8, TENT_RANGE = 430, TENT_PULL = 15, BITE_DMG = 16.5, BITE_HEAL = 6, BITE_CD = 6.0, PUNCH = 7.5, PUNCH_G = 9.5, SYMB_HEAL = 2, GOD_TENT_DMG = 4;  // revisao 20/12: tentaculo 5->5.4, mordida 14->15
   const BALL = {}, GOD = {};
   const symb_heal = (E, me, v) => { if (E.heal(me, v) > 0.5) for (let i = 0; i < 4; i++) E.parts.push([me.x + E.rng.uniform(-me.r * 0.6, me.r * 0.6), me.y + E.rng.uniform(-me.r * 0.3, me.r * 0.5), E.rng.uniform(-1, 1), -2.5, 14, E.rng.choice([[235, 235, 245], [60, 60, 75]])]); };
   const tentacle = (E, me, ox, oy, ang, maxlen, dmg, pull, follow, god = false, n = 2) => {
@@ -833,7 +833,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
 // ---------------- THOR ----------------
 (() => {
   const COLOR = [90, 190, 255], ULT_COL = [255, 215, 70], GOD_R = 92;
-  const HAM_DMG = 8, HAM_DMG_G = 11, THUNDER_DMG = 15, THUNDER_CD = 6.0, CHAIN_DMG = 6, PUNCH = 4;
+  const HAM_DMG = 8.3, HAM_DMG_G = 11.4, THUNDER_DMG = 16, THUNDER_CD = 6.0, CHAIN_DMG = 6.5, PUNCH = 4;
   const BALL = {}, GOD = {};
   const spriteOf = (me, ang, god) => {
     const k = pmod(round(ang / TAU * 24), 24);
@@ -981,7 +981,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
 // ---------------- LOKI ----------------
 (() => {
   const COLOR = [70, 230, 130], ULT_COL = [90, 255, 150];
-  const DAG_DMG = 5.5, ILUS_CD = 7.0, ARMY_N = 5, ARMY_PUNCH = 6, ARMY_BOOM = 9, DODGE = 0.15;
+  const DAG_DMG = 6.5, ILUS_CD = 6.0, ARMY_N = 5, ARMY_PUNCH = 7, ARMY_BOOM = 10.5, DODGE = 0.18;
   const BALL = {}, FAKE = {};
   const spriteOf = (me, ang) => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(BALL, k, () => make_face_ball([[45, 150, 85], [24, 95, 52]], [255, 255, 255], [80, 240, 140], loki_face(), dirAng(k), me.base_r, false, loki_horns())); };
   const fakeSpr = ang => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(FAKE, k, () => make_face_ball([[110, 125, 112], [72, 86, 76]], [170, 180, 172], [90, 160, 110], loki_face({ col: [86, 104, 90], sec: [150, 132, 80] }), dirAng(k), 70, false, loki_horns({ sec: [150, 132, 80] }))); };
@@ -1005,7 +1005,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
   const C = {
     NAME: "LOKI", SIZE: "medio", COLOR, ULT_COL, BODY: [30, 130, 70], BOOM_COLS: [[140, 255, 180], [255, 255, 255], [245, 190, 50]],
     SHARDS: [[45, 150, 85], [24, 95, 52], [245, 190, 50], [255, 255, 255]], THEME: [[70, 230, 130], [20, 48, 32], [10, 25, 17], [8, 18, 13]],
-    FICHA: ["Adagas Encantadas · 2s", "Ilusão · 7s", "Passiva: Trapaceiro", "ULT: Exército de Lokis"], ULT_NAME: "EXÉRCITO DE LOKIS",
+    FICHA: ["Adagas Encantadas · 2s", "Ilusão · 6s", "Passiva: Trapaceiro", "ULT: Exército de Lokis"], ULT_NAME: "EXÉRCITO DE LOKIS",
     sprite(E, me, ang) { return spriteOf(me, ang); },
     setup(E, me) {
       me.st = { next_ilus: 4.5 * E.FPS, army_until: 0 };
@@ -1082,7 +1082,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
 // ---------------- CAPITÃO AMÉRICA ----------------
 (() => {
   const COLOR = [80, 150, 255], ULT_COL = [255, 90, 80];
-  const SH_DMG = 4.2, CHARGE_DMG = 10, CHARGE_CD = 6.0, ULT_DMG = 4.2, ULT_BOUNCES = 6, BASH = 4;  // revisao 20/12: escudo 5->4.2, investida 11->10, ULT 5->4.2/quique
+  const SH_DMG = 4.3, CHARGE_DMG = 10.5, CHARGE_CD = 6.0, ULT_DMG = 4.3, ULT_BOUNCES = 6, BASH = 4.2;  // revisao 20/12: escudo 5->4.2, investida 11->10, ULT 5->4.2/quique
   const BALL = {};
   const spriteOf = (me, ang) => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(BALL, k, () => make_face_ball([[70, 120, 215], [40, 80, 170]], [255, 255, 255], [110, 170, 255], capitao_face(), dirAng(k), me.base_r, false, capitao_wings())); };
   function drawShield(dr, x, y, r, rot) {
@@ -1208,7 +1208,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
 // ---------------- CAVEIRA VERMELHA ----------------
 (() => {
   const COLOR = [255, 70, 60], ULT_COL = [110, 205, 255], GOD_R = 88;
-  const SHOT_DMG = 6, SHOT_DMG_G = 8.5, GRE_DMG = 20, GRE_CD = 6.0, HYDRA_CD = 10.0, PUNCH = 4;  // revisao 20/12: tiro 5.5->6/8->8.5
+  const SHOT_DMG = 6.7, SHOT_DMG_G = 9.3, GRE_DMG = 22, GRE_CD = 6.0, HYDRA_CD = 9.0, PUNCH = 4;  // revisao 20/12: tiro 5.5->6/8->8.5
   const BALL = {}, GOD = {}, HYDRA_SPR = {};
   const spriteOf = (me, ang, god) => {
     const k = pmod(round(ang / TAU * 24), 24);
