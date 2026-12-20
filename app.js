@@ -2,8 +2,8 @@
 {
   const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom", "thor", "loki", "capitao", "caveira", "superman", "darkseid"];
   const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom", thor: "Thor", loki: "Loki", capitao: "Capitão América", caveira: "Caveira Vermelha", superman: "Superman", darkseid: "Darkseid" };
-  const order = () => BASE_ORDER.concat(typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
-  const nameOf = k => (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (SHORT[k] || k);
+  const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
+  const nameOf = k => (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
   const S = { a: "aranha", b: "venom", seed: 7, sound: true, balance: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
