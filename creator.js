@@ -96,21 +96,22 @@ function bbSanitizeDef(raw) {
 // ---------- sprite proprio a partir dos assets de rostos (sem tocar no cache dos originais) ----------
 function bbMakeSprite(def, col, ang, r, god, berserk) {
   const face = god && ["destino", "hulk", "venom"].includes(def.ult) ? def.ult : def.face;
-  const body = [bbTint(col, 0.12), bbShade(col, 0.58)], glowc = col;
+  const body = [bbTint(col, 0.05), bbShade(col, 0.5)], glowc = col, border = bbTint(col, 0.3);
   if (face === "ferro") {
-    return make_ball(true, ang, r, { body, plate: [bbTint(col, 0.78), bbTint(col, 0.45)], eye: [150, 240, 255], border: [255, 255, 255], glow: glowc });
+    return make_ball(true, ang, r, { body, plate: [bbTint(col, 0.55), bbTint(col, 0.2)], eye: [150, 240, 255], border, glow: glowc });
   }
   if (face === "destino") {
+    const mask = [cmix([232, 236, 242], col, 0.45), cmix([125, 131, 141], col, 0.55)];
     const sty = god
-      ? { god: true, crown: "ring", body: [bbTint(col, 0.86), bbTint(col, 0.6)], mask: [[232, 236, 242], [125, 131, 141]], eye: bbTint(col, 0.35), border: [255, 210, 80], glow: glowc }
-      : { body, mask: [[232, 236, 242], [125, 131, 141]], eye: bbTint(col, 0.35), border: [255, 255, 255], glow: glowc };
+      ? { god: true, crown: "ring", body: [bbTint(col, 0.86), bbTint(col, 0.6)], mask, eye: bbTint(col, 0.35), border: [255, 210, 80], glow: glowc }
+      : { body, mask, eye: bbTint(col, 0.35), border, glow: glowc };
     return make_ball(false, ang, r, sty);
   }
-  if (face === "hulk") return make_face_ball(body, god ? bbTint(col, 0.3) : [255, 255, 255], glowc, (d, P, q) => hulk_face(d, P, q, god), ang, r);
-  if (face === "wolverine") return make_face_ball(body, [255, 255, 255], berserk ? [255, 70, 50] : glowc, (d, P, q) => wolv_face(d, P, q, berserk), ang, r);
+  if (face === "hulk") return make_face_ball(body, god ? bbTint(col, 0.3) : border, glowc, (d, P, q) => hulk_face(d, P, q, god), ang, r);
+  if (face === "wolverine") return make_face_ball(body, border, berserk ? [255, 70, 50] : glowc, (d, P, q) => wolv_face(d, P, q, berserk), ang, r);
   if (face === "venom") {
-    const dark = [cmix(col, [10, 10, 14], 0.68), cmix(col, [4, 4, 6], 0.85)];
-    return make_face_ball(dark, bbTint(col, 0.45), glowc, (d, P, q) => venom_face(d, P, q, god), ang, r, god);
+    const dark = [cmix(col, [10, 10, 14], 0.42), cmix(col, [4, 4, 6], 0.62)];
+    return make_face_ball(dark, bbTint(col, 0.2), glowc, (d, P, q) => venom_face(d, P, q, god), ang, r, god);
   }
   // aranha: o rosto cobre quase tudo, entao gera no padrao e recolore o sprite inteiro
   const spr = make_face_ball([[225, 45, 55], [140, 15, 25]], [255, 255, 255], [255, 90, 90], spider_face, ang, r);
@@ -283,13 +284,13 @@ const BBCreator = {
     def = bbSanitizeDef(def);
     const i = this.defs.findIndex(d => d.id === def.id);
     if (i >= 0) this.defs[i] = def; else this.defs.push(def);
-    this.register(def); this.persist(); if (this.onChange) this.onChange();
+    this.register(def); this.persist(); try { if (this.onChange) this.onChange(); } catch (e) {}
     return def;
   },
   remove(id) {
     this.defs = this.defs.filter(d => d.id !== id);
     delete CHARS["custom:" + id];
-    this.persist(); if (this.onChange) this.onChange();
+    this.persist(); try { if (this.onChange) this.onChange(); } catch (e) {}
   },
   registerDraft(def) {
     def = bbSanitizeDef({ ...def, id: "rascunho" });

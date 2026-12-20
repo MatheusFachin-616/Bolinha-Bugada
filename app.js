@@ -26,8 +26,8 @@
   }
   function drawIcons() {
     const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
-    for (const btn of document.querySelectorAll(".pick")) {
-      const k = btn.dataset.k, c = btn.querySelector("canvas"), x = c.getContext("2d");
+    for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick")) {
+      const k = btn.dataset.k; if (!CHARS[k]) continue; c = btn.querySelector("canvas"), x = c.getContext("2d");
       const me = { base_r: SIZES[CHARS[k].SIZE], god: 0, hp: 200, maxhp: 200, r: SIZES[CHARS[k].SIZE] };
       const side = btn.closest("#gridA") ? 0 : PI; const spr = CHARS[k].sprite(fake, me, side);
       x.clearRect(0, 0, 112, 112); const sz = spr.lw * 100 / (2 * me.r);
