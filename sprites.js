@@ -152,6 +152,62 @@ function make_bot(ang, r = 30) {
   return cv;
 }
 
+function make_hydra(ang, r = 34) {
+  // Soldado Hydra: uniforme verde, capacete com emblema, 6 tentaculos atras,
+  // dois olhos e pistola apontando p/ o alvo (sprite cacheado em 24 direcoes).
+  const n = (r + 26) * 2, c = n / 2; const [cv, ctx] = sprCanvas(n); const d = new Dr(ctx);
+  glow(ctx, x => { circlePath(x, c, c, r + 6); x.fill(); }, 6, [120, 255, 140, 110]);
+  // 6 tentaculos saindo de tras (metade inferior/laterais), pontas enroladas
+  for (let j = 0; j < 6; j++) {
+    const a0 = PI * (0.08 + j * 0.168), sx = cos(a0), sy = sin(a0);
+    const p0 = [c + sx * (r - 8), c + sy * (r - 8)];
+    const p1 = [c + sx * (r + 13), c + sy * (r + 13) + 4];
+    const p2 = [p1[0] + (sx > 0 ? 9 : -9), p1[1] - 9];
+    d.line([p0, p1, p2], [18, 70, 38], 11, "round");
+    d.line([p0, p1, p2], [35, 130, 65], 6, "round");
+  }
+  sphere(ctx, c, c, r, [52, 140, 72], [22, 84, 42]);
+  d.ellipse([c - r, c - r, c + r, c + r], null, [10, 45, 24], 6);
+  const ox = cos(ang) * 5, oy = sin(ang) * 4, q = r / 34;
+  const P = (x, y) => [c + x * q + ox, c + y * q + oy];
+  ctx.save(); circlePath(ctx, c, c, r); ctx.clip();
+  // faixa do rosto (pele) na metade inferior
+  d.rect([...P(-40, 2), ...P(40, 40)], [232, 190, 150]);
+  // capacete verde-escuro cobrindo o topo + aba
+  d.chord([...P(-40, -38), ...P(40, 14)], 180, 360, [24, 92, 48]);
+  d.rect([...P(-40, -14), ...P(40, -4)], [16, 66, 34]);
+  // emblema Hydra na testa: caveirinha palida + 6 risquinhos de tentaculo
+  const [ex, ey] = P(0, -24);
+  d.ellipse([ex - 8 * q, ey - 8 * q, ex + 8 * q, ey + 7 * q], [238, 242, 225]);
+  d.rect([ex - 5 * q, ey + 3 * q, ex + 5 * q, ey + 8 * q], [238, 242, 225]);
+  for (const sx of [-1, 1]) d.ellipse([ex + sx * 3.6 * q - 1.8 * q, ey - 2.5 * q, ex + sx * 3.6 * q + 1.8 * q, ey + 1.5 * q], [20, 60, 32]);
+  for (let j = 0; j < 6; j++) { const tx = ex + (j - 2.5) * 4.4 * q; d.line([[tx, ey + 8 * q], [tx + (j - 2.5) * 1.6 * q, ey + 13 * q]], [238, 242, 225], 2.4 * q, "round"); }
+  // oculos/visor preto com DOIS olhos verde-claros (nada de olho unico)
+  d.rrect([...P(-24, -2), ...P(24, 12)], 6 * q, [16, 20, 24]);
+  for (const sx of [-1, 1]) {
+    const [gx, gy] = P(sx * 11, 5);
+    glow(ctx, x => { x.beginPath(); x.ellipse(gx, gy, 4.6 * q, 3.6 * q, 0, 0, TAU); x.fill(); }, 2, [140, 255, 160]);
+    d.ellipse([gx - 3 * q, gy - 2.4 * q, gx + 3 * q, gy + 2.4 * q], [210, 255, 220]);
+  }
+  // boca reta + tira do queixo
+  d.line([P(-8, 24), P(8, 24)], [120, 70, 50], 3 * q);
+  d.line([P(-26, 14), P(-14, 32)], [16, 66, 34], 4 * q);
+  d.line([P(26, 14), P(14, 32)], [16, 66, 34], 4 * q);
+  ctx.restore();
+  // alcas cruzadas no peito + patch vermelho pequeno
+  d.line([P(-24, 26), P(20, 40)], [16, 66, 34], 5 * q);
+  d.line([P(24, 26), P(-20, 40)], [16, 66, 34], 5 * q);
+  d.rect([...P(16, 18), ...P(25, 26)], [200, 45, 45]);
+  // pistola de energia apontando na direcao do alvo
+  const gx0 = c + cos(ang) * (r - 6), gy0 = c + sin(ang) * (r - 6);
+  const gx1 = c + cos(ang) * (r + 16), gy1 = c + sin(ang) * (r + 16);
+  d.line([[gx0, gy0], [gx1, gy1]], [24, 30, 34], 9, "round");
+  d.line([[gx0, gy0], [gx1, gy1]], [52, 90, 60], 4, "round");
+  glow(ctx, x => { circlePath(x, gx1, gy1, 5); x.fill(); }, 2, [140, 255, 160]);
+  d.ellipse([gx1 - 3.4, gy1 - 3.4, gx1 + 3.4, gy1 + 3.4], [215, 255, 225]);
+  return cv;
+}
+
 // ---------- rostos dos personagens da Ultronica (Thor, Loki, Capitao, Caveira, Superman, Darkseid) ----------
 // col = cor principal (corpo), sec = cor secundaria (detalhe); sem sec, vale a cor aprovada.
 const SKIN_ = [242, 195, 160], SKIN_D_ = [214, 160, 120];

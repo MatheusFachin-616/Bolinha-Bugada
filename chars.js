@@ -29,11 +29,11 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- HOMEM DE FERRO ----------------
 (() => {
   const ARC = [120, 230, 255], COLOR = [230, 60, 60];
-  const NANO_HITS = 3, NANO_TIME = 3.0, BOLT_DMG = 6, BEAM_DMG = 20, BEAM_CD = 6.0, BEAM_CHARGE = 18;
+  const NANO_HITS = 3, NANO_TIME = 3.0, BOLT_DMG = 5, BEAM_DMG = 15, BEAM_CD = 6.0, BEAM_CHARGE = 18;  // revisao 20/12: bolt 6->5, feixe 20->15 (ficha v1.2; 85% de vitoria no site)
   const ALLY = {
-    igor: ["IGOR", 46, STY_IGOR, 40, { acc: 0.55, vmax: 13, punch: [7, 18] }],
+    igor: ["IGOR", 46, STY_IGOR, 40, { acc: 0.55, vmax: 13, punch: [6, 18] }],  // soco 7->6
     cent: ["CENTURIÃO", 40, STY_CENT, 30, { acc: 0.45, vmax: 12, orbit: 380 }],
-    hulk: ["HULKBUSTER", 82, STY_HULK, 60, { acc: 0.4, vmax: 10, punch: [11, 26], dash: true }],
+    hulk: ["HULKBUSTER", 82, STY_HULK, 60, { acc: 0.4, vmax: 10, punch: [9, 26], dash: true }],  // soco 11->9
   };
   const BALL = {}, ALLYS = {};
   const ally_spr = kind => ang => spriteCache(ALLYS, kind + pmod(round(ang / TAU * 8), 8), () => make_ball(true, pmod(round(ang / TAU * 8), 8) * TAU / 8, ALLY[kind][1], ALLY[kind][2]));
@@ -43,7 +43,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
     SHARDS: [[225, 50, 58], [175, 25, 36], [255, 225, 120], [255, 255, 255]], THEME: [[235, 70, 60], [52, 26, 30], [26, 15, 19], [20, 14, 18]],
     FICHA: ["Repulsores · 2s", "Feixe forte · 6s", "Passiva: Nanotecnologia", "ULT: Protocolo Legião"], ULT_NAME: "PROTOCOLO LEGIÃO",
     sprite: (E, me, ang) => { const k = E.qa(ang); return spriteCache(BALL, k, () => make_ball(true, dirAng(k), me.base_r)); },
-    setup(E, me) { me.st = { beam: null, next_beam: 5.0 * E.FPS, nano_lvl: 0, nano_fx: [] }; E.SHOT_KINDS.bolt = { draw: (E, s, ctx) => draw_bolt(ctx, s.x, s.y, atan2(s.vy, s.vx)) }; },
+    setup(E, me) { me.st = { beam: null, next_beam: 5.0 * E.FPS, nano_lvl: 0, nano_fx: [] }; E.SHOT_KINDS.bolt = { draw: (E, s, ctx, dr) => { if (s.trail.length) { const [tx, ty] = s.trail[0]; dr.line([[tx, ty], [s.x, s.y]], [90, 200, 255, 150], 10); dr.line([[tx, ty], [s.x, s.y]], [220, 248, 255, 190], 4); } draw_bolt(ctx, s.x, s.y, atan2(s.vy, s.vx)); } }; },
     basic(E, me, ox, oy, mult = 1.0) {
       ox = ox ?? me.x; oy = oy ?? me.y; const tg = E.nearest(me.team, ox, oy); if (!tg) return; const ang = atan2(tg.y - oy, tg.x - ox);
       for (const k of [-1, 1]) bolt(E, me.team, ox, oy, ang + k * 0.07, BOLT_DMG * mult); E.ev("repulsor", ox);
@@ -57,7 +57,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
         u.ai = Object.assign({}, ai, { label: nm, glow: sty.glow }); u.spr = ally_spr(kind);
         if (kind === "cent") u.ai.shoot = (E, u) => {
           const tg = E.nearest(u.team, u.x, u.y); if (!tg) return 36; const ang = atan2(tg.y - u.y, tg.x - u.x);
-          E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 28, vy: sin(ang) * 28, team: u.team, col: [255, 240, 180], glow: ARC, dmg: 3, r: 10, trail: [], home: 0, kind: "bolt", tipo: "tiro" });
+          E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 28, vy: sin(ang) * 28, team: u.team, col: [255, 240, 180], glow: ARC, dmg: 2.5, r: 10, trail: [], home: 0, kind: "bolt", tipo: "tiro" });
           E.ev("repulsor", u.x); return 36;
         };
         E.bots.push(u); E.burst(u.x, u.y, 30, sty.glow, 4, 14, 22); E.rings.push([u.x, u.y, rr, 14, 18, [255, 255, 255]]);
@@ -130,8 +130,8 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- DOUTOR DESTINO ----------------
 (() => {
   const MAGIC = [90, 255, 130], STEEL = [150, 160, 170], GOD_R = 90;
-  const SPELL_DMG = 3, SPELL_DMG_G = 4, LIFESTEAL = 0.2, GOD_RESIST = 0.6, GOD_HEAL = 25;
-  const BOT_HP = 10, BOT_HP_G = 16, BOT_KAMI = 6, BOT_SHOT = 1, SUMMON_CD = 7.0, MAX_BOTS = 4, MAX_BOTS_G = 6;
+  const SPELL_DMG = 2.7, SPELL_DMG_G = 3.6, LIFESTEAL = 0.16, GOD_RESIST = 0.65, GOD_HEAL = 20;  // revisao 20/12: orbe 3->2.7/4->3.6, roubo 20%->16%, resist ULT 40%->35%, cura 25->20 (77%)
+  const BOT_HP = 10, BOT_HP_G = 16, BOT_KAMI = 5, BOT_SHOT = 1, SUMMON_CD = 7.0, MAX_BOTS = 4, MAX_BOTS_G = 6;  // kamikaze 6->5
   const BALL = {}, GOD = {}, BOT = {};
   const NAME = "DOUTOR DESTINO";
   const bot_spr = ang => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(BOT, k, () => make_bot(dirAng(k))); };
@@ -141,7 +141,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
     E.launch(u, a, 9); u.cool = cool; u.kind = "doombot";
     u.ai = { target_nearest: true, acc: 0.35, vmax: 10, kamikaze: BOT_KAMI, glow: MAGIC, shoot: (E, u) => {
       const tg = E.foe_of(u); const ang = atan2(tg.y - u.y, tg.x - u.x);
-      E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 16, vy: sin(ang) * 16, team: u.team, col: [255, 80, 80], glow: [120, 30, 30], dmg: BOT_SHOT, r: 7, trail: [], home: 0, kind: "bot", tipo: "tiro" });
+      E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 16, vy: sin(ang) * 16, team: u.team, col: [255, 80, 80], glow: [120, 30, 30], dmg: BOT_SHOT, r: 10, trail: [], home: 0, kind: "bot", tipo: "tiro" });
       E.ev("botshot", u.x); return (2.5 * E.FPS) | 0;
     } };
     u.spr = bot_spr; E.bots.push(u); E.burst(u.x, u.y, 18, MAGIC, 3, 9, 18);
@@ -238,8 +238,8 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- HULK ----------------
 (() => {
   const COLOR = [110, 220, 80], ULT_COL = [60, 255, 80], GOD_R = 116;
-  const CLAP_DMG = 2, CLAP_DMG_G = 3.5, STOMP_DMG = 7, STOMP_DMG_G = 10, STOMP_CD = 6.0, PUNCH = 5, PUNCH_G = 8, SLAM_DMG = 5, SLAM_N = 4, GOD_RESIST = 0.85;
-  const REGEN = 0.8, FURY_MAX = 0.5, BERSERK_HP = 0.4;
+  const CLAP_DMG = 3.4, CLAP_DMG_G = 5, STOMP_DMG = 10.5, STOMP_DMG_G = 14, STOMP_CD = 6.0, PUNCH = 7.8, PUNCH_G = 11, SLAM_DMG = 7.2, SLAM_N = 4, GOD_RESIST = 0.85;  // revisao 20/12: tapao 2->3.4/3.5->5, pisao 7->10.5/10->14, soco 5->7.8/8->11, batida ULT 5->7.2 (8% de vitoria, dano 125)
+  const REGEN = 1.35, FURY_MAX = 0.6, BERSERK_HP = 0.4;  // regen 0.8->1.35, furia +50%->+60%
   const BALL = {}, GOD = {};
   let qid = 1;
   const release = (E, me, foe) => { foe.held = false; foe.lift = 0; me.st.smash = null; };
@@ -406,8 +406,8 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- WOLVERINE ----------------
 (() => {
   const COLOR = [250, 205, 40];
-  const DASH_DMG = 9, TOUCH_DMG = 5, XCUT_DMG = 14, XCUT_CD = 6.0, CARC_HITS = 8, CARC_DMG = 5, CARC_THROW = 6, CARC_JUMP = 16, CARC_GRAB = 42;
-  const REGEN = 0.8, FURY_MAX = 0.5, BERSERK_HP = 0.4;
+  const DASH_DMG = 12.5, TOUCH_DMG = 7.2, XCUT_DMG = 18.5, XCUT_CD = 6.0, CARC_HITS = 8, CARC_DMG = 6.5, CARC_THROW = 9, CARC_JUMP = 16, CARC_GRAB = 42;  // revisao 20/12: colisao 5->7.2, investida 9->12.5, corte X 14->18.5, ULT 8x5+6 -> 8x6.5+9 (8%)
+  const REGEN = 1.6, FURY_MAX = 0.6, BERSERK_HP = 0.4;  // fator de cura: regen 0.8->1.6, furia +50%->+60%
   const BALL = {}, BERS = {};
   const busy = (E, me) => me.st.xcut !== null || me.st.carc !== null;
   const C = {
@@ -438,7 +438,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
       }
       if (busy(E, me) || me.held) return;
       const a = atan2(foe.y - me.y, foe.x - me.x) + E.rng.uniform(-0.12, 0.12);
-      E.launch(me, a, 27); me.dash = 14; me.boost = 0;
+      E.launch(me, a, 30); me.dash = 14; me.boost = 0;
       for (let i = 0; i < 14; i++) { const a2 = a + PI + E.rng.uniform(-0.5, 0.5), v = E.rng.uniform(4, 10); E.parts.push([me.x, me.y, cos(a2) * v, sin(a2) * v, 14, [250, 210, 60]]); }
       E.ev("dash", me.x);
     },
@@ -514,7 +514,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- HOMEM-ARANHA ----------------
 (() => {
   const COLOR = [240, 70, 75];
-  const WEB_DMG = 7, WEB_SLOW = 2.0, SWING_DMG = 16, SWING_CD = 6.0, COMBO_HITS = 10, COMBO_DMG = 4, COMBO_FINAL = 10, PUNCH = 4, DODGE = 0.20, CARC_SHOOT = 9, COMBO_T = 8;
+  const WEB_DMG = 7.8, WEB_SLOW = 2.0, SWING_DMG = 17, SWING_CD = 6.0, COMBO_HITS = 10, COMBO_DMG = 4, COMBO_FINAL = 12, PUNCH = 4, DODGE = 0.20, CARC_SHOOT = 9, COMBO_T = 8;  // revisao 20/12: teia 7->7.8, balanco 16->17, chute final ULT 10->12
   const BALL = {}, COCOON = {};
   const busy = (E, me) => me.st.swing !== null || me.st.combo !== null;
   function cocoon_spr(r) {
@@ -526,11 +526,11 @@ function godAuraDraw(ctx, x, y, R_, col) {
       return cv;
     });
   }
-  function web_ball(dr, x, y, rot) {
-    const r = 16; dr.ellipse([x - r, y - r, x + r, y + r], [240, 240, 245], [150, 150, 165], 2);
+  function web_ball(dr, x, y, rot, r = 19) {
+    dr.ellipse([x - r, y - r, x + r, y + r], [240, 240, 245], [70, 75, 90], 4);
     const k_ = pmod((rot * 4) | 0, 12);
-    for (let j = 0; j < 6; j++) { const a_ = k_ * PI / 36 + j * PI / 3; dr.line([[x, y], [x + cos(a_) * (r + 5), y + sin(a_) * (r + 5)]], [160, 160, 175], 2); }
-    dr.ellipse([x - r * 0.5, y - r * 0.5, x + r * 0.5, y + r * 0.5], null, [160, 160, 175], 2);
+    for (let j = 0; j < 6; j++) { const a_ = k_ * PI / 36 + j * PI / 3; dr.line([[x, y], [x + cos(a_) * (r + 7), y + sin(a_) * (r + 7)]], [70, 75, 90], 3); }
+    dr.ellipse([x - r * 0.55, y - r * 0.55, x + r * 0.55, y + r * 0.55], null, [110, 115, 135], 3);
   }
   const C = {
     NAME: "HOMEM-ARANHA", SIZE: "pequeno", COLOR, BODY: [220, 40, 50], BOOM_COLS: [[255, 255, 255], [230, 230, 240], [40, 80, 200]],
@@ -547,13 +547,13 @@ function godAuraDraw(ctx, x, y, R_, col) {
           if (dd && !u.frozen) u.slow = (WEB_SLOW * E.FPS) | 0;
           if (u.main && dd) E.texts.push([u.x, u.y - u.r - 70, "LENTO!", [210, 210, 225], 22]);
         },
-        draw: (E, s, ctx, dr) => { for (const [tx, ty] of s.trail) dr.ellipse([tx - 3, ty - 3, tx + 3, ty + 3], [200, 200, 215]); web_ball(dr, s.x, s.y, s.rot); },
+        draw: (E, s, ctx, dr) => { for (const [tx, ty] of s.trail) dr.ellipse([tx - 5, ty - 5, tx + 5, ty + 5], [190, 195, 215]); web_ball(dr, s.x, s.y, s.rot, s.r); },
       };
     },
     basic(E, me, ox, oy, mult = 1.0) {
       if (ox === undefined && busy(E, me)) return;
       ox = ox ?? me.x; oy = oy ?? me.y; const tg = E.nearest(me.team, ox, oy) || E.foe_of(me), ang = atan2(tg.y - oy, tg.x - ox);
-      E.shots.push({ x: ox + cos(ang) * (me.base_r + 6), y: oy + sin(ang) * (me.base_r + 6), vx: cos(ang) * 24, vy: sin(ang) * 24, team: me.team, col: [245, 245, 250], glow: [150, 150, 165], dmg: WEB_DMG * mult, r: 16, trail: [], home: 0.02, kind: "web", tipo: "teia", rot: E.rng.uniform(0, 6.28) });
+      E.shots.push({ x: ox + cos(ang) * (me.base_r + 6), y: oy + sin(ang) * (me.base_r + 6), vx: cos(ang) * 24, vy: sin(ang) * 24, team: me.team, col: [245, 245, 250], glow: [150, 150, 165], dmg: WEB_DMG * mult, r: 19, trail: [], home: 0.02, kind: "web", tipo: "teia", rot: E.rng.uniform(0, 6.28) });
       E.ev("web", ox);
     },
     busy, ult_active: (E, me) => me.st.combo !== null,
@@ -688,7 +688,7 @@ function godAuraDraw(ctx, x, y, R_, col) {
 // ---------------- VENOM ----------------
 (() => {
   const COLOR = [225, 225, 240], GOD_R = 116;
-  const TENT_DMG = 5, TENT_RANGE = 430, TENT_PULL = 15, BITE_DMG = 14, BITE_HEAL = 6, BITE_CD = 6.0, PUNCH = 7, PUNCH_G = 9, SYMB_HEAL = 2, GOD_TENT_DMG = 4;
+  const TENT_DMG = 5.4, TENT_RANGE = 430, TENT_PULL = 15, BITE_DMG = 15, BITE_HEAL = 6, BITE_CD = 6.0, PUNCH = 7, PUNCH_G = 9, SYMB_HEAL = 2, GOD_TENT_DMG = 4;  // revisao 20/12: tentaculo 5->5.4, mordida 14->15
   const BALL = {}, GOD = {};
   const symb_heal = (E, me, v) => { if (E.heal(me, v) > 0.5) for (let i = 0; i < 4; i++) E.parts.push([me.x + E.rng.uniform(-me.r * 0.6, me.r * 0.6), me.y + E.rng.uniform(-me.r * 0.3, me.r * 0.5), E.rng.uniform(-1, 1), -2.5, 14, E.rng.choice([[235, 235, 245], [60, 60, 75]])]); };
   const tentacle = (E, me, ox, oy, ang, maxlen, dmg, pull, follow, god = false, n = 2) => {
@@ -840,11 +840,16 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     if (god) return spriteCache(GOD, k, () => make_face_ball([[255, 225, 110], [230, 170, 40]], [255, 215, 80], [255, 205, 60], thor_face({ god: true }), dirAng(k), GOD_R));
     return spriteCache(BALL, k, () => make_face_ball([[120, 175, 235], [60, 110, 195]], [255, 255, 255], [110, 200, 255], thor_face(), dirAng(k), me.base_r));
   };
-  function drawHammer(dr, x, y, rot, god) {
-    const c = cos(rot), s = sin(rot), P = (a, b) => [x + a * c - b * s, y + a * s + b * c];
-    dr.line([P(-26, 0), P(10, 0)], [120, 80, 45], 8);
-    dr.polygon([P(8, -20), P(34, -16), P(34, 16), P(8, 20)], god ? [255, 225, 130] : [190, 198, 210], [90, 98, 112], 2);
-    dr.polygon([P(8, -20), P(20, -18), P(20, 18), P(8, 20)], god ? [255, 245, 190] : [225, 232, 242]);
+  function drawHammer(dr, x, y, rot, god, esc = 1) {
+    // martelo 96x64 (era 60x40); esc = base_r/70 no criador, x1.15 na ULT
+    const c = cos(rot), s = sin(rot), P = (a, b) => [x + (a * c - b * s) * esc, y + (a * s + b * c) * esc];
+    dr.line([P(-42, 0), P(16, 0)], [120, 80, 45], 13 * esc);
+    dr.line([P(-42, 0), P(16, 0)], [160, 110, 62], 5 * esc);
+    const [lx, ly] = P(-48, 0); dr.ellipse([lx - 7 * esc, ly - 7 * esc, lx + 7 * esc, ly + 7 * esc], null, [140, 95, 50], 4 * esc);
+    dr.polygon([P(13, -32), P(54, -26), P(54, 26), P(13, 32)], god ? [255, 225, 130] : [190, 198, 210], [70, 78, 92], 4 * esc);
+    dr.polygon([P(13, -32), P(32, -29), P(32, 29), P(13, 32)], god ? [255, 245, 190] : [228, 235, 245]);
+    // runa/raio na face
+    dr.polygon([P(38, -16), P(30, 2), P(37, 2), P(32, 16), P(45, -3), P(38, -3)], god ? [200, 130, 20] : [90, 140, 200]);
   }
   const C = {
     NAME: "THOR", SIZE: "medio", COLOR, ULT_COL, BODY: [70, 140, 220], BOOM_COLS: [[255, 225, 120], [255, 255, 255], [90, 190, 255]],
@@ -856,7 +861,8 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     basic(E, me, ox, oy, mult = 1.0) {
       ox = ox ?? me.x; oy = oy ?? me.y;
       const tg = E.nearest(me.team, ox, oy) || E.foe_of(me), ang = atan2(tg.y - oy, tg.x - ox);
-      me.st.hammers.push({ x: ox + cos(ang) * me.r, y: oy + sin(ang) * me.r, vx: cos(ang) * 30, vy: sin(ang) * 30, t: 0, phase: "out", rot: ang, dmg: (me.god ? HAM_DMG_G : HAM_DMG) * mult, hit: new Set(), path: [] });
+      const esc = me.base_r / 70;
+      me.st.hammers.push({ x: ox + cos(ang) * (me.r + 18 * esc), y: oy + sin(ang) * (me.r + 18 * esc), vx: cos(ang) * 30, vy: sin(ang) * 30, t: 0, phase: "out", rot: ang, esc, dmg: (me.god ? HAM_DMG_G : HAM_DMG) * mult, hit: new Set(), path: [] });
       E.ev("throw", ox);
     },
     contact(E, me, foe, nx, ny, mx, my) {
@@ -881,12 +887,12 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
           const a = atan2(me.y - h.y, me.x - h.x), sp = 34;
           h.vx += cos(a) * 5.2; h.vy += sin(a) * 5.2;
           const s = hypot(h.vx, h.vy) || 1; if (s > sp) { h.vx *= sp / s; h.vy *= sp / s; }
-          if (hypot(me.x - h.x, me.y - h.y) < me.r + 16 && h.t > 18) { st.hammers.splice(st.hammers.indexOf(h), 1); E.burst(h.x, h.y, 8, [170, 220, 255], 2, 7, 10); continue; }
+          if (hypot(me.x - h.x, me.y - h.y) < me.r + 24 * (h.esc || 1) && h.t > 18) { st.hammers.splice(st.hammers.indexOf(h), 1); E.burst(h.x, h.y, 8, [170, 220, 255], 2, 7, 10); continue; }
         }
         h.x += h.vx; h.y += h.vy;
         if (r.random() < 0.7) E.parts.push([h.x, h.y, r.uniform(-2, 2), r.uniform(-2, 2), 10, me.god ? ULT_COL : [150, 210, 255]]);
         for (const u of E.enemies(me.team)) {
-          if (h.hit.has(u) || hypot(h.x - u.x, h.y - u.y) > u.r + 24) continue;
+          if (h.hit.has(u) || hypot(h.x - u.x, h.y - u.y) > u.r + 36 * (h.esc || 1)) continue;
           h.hit.add(u);
           if (u.main && E.try_dodge(u, "hammer")) continue;
           const dd = E.damage(u, h.dmg, h.x, h.y, [170, 220, 255], ["path", h.path.slice(), COLOR]);
@@ -894,7 +900,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
             E.float_text(u, `-${round(dd)}`, [170, 220, 255]);
             if (!u.frozen) { const a = atan2(h.vy, h.vx); u.vx += cos(a) * 13; u.vy += sin(a) * 13; }
             // passiva Digno: acerto do martelo carrega a ULT (no criador quem carrega e o adaptador)
-            if (st.bb_passive_thor === undefined && !me.god && E.end_f === null) me.ult = min(100, me.ult + 6);
+            if (st.bb_passive_thor === undefined && !me.god && E.end_f === null) me.ult = min(100, me.ult + 3);  // Digno (era +6; carga global subiu)
           }
           E.burst(h.x, h.y, 16, [190, 230, 255], 3, 11, 14); E.rings.push([h.x, h.y, 16, 11, 12, [170, 220, 255]]);
           E.shake = max(E.shake, 8); E.ev("rockhit", h.x);
@@ -951,7 +957,11 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     },
     draw_top(E, me, ctx, dr) {
       for (const b of me.st.bolts) bb2DrawBolt(dr, b.pts, b.col, 8 - b.t * 0.5);
-      for (const h of me.st.hammers) drawHammer(dr, h.x, h.y, h.rot, me.god > 0);
+      for (const h of me.st.hammers) {
+        const pts = h.path.slice(-8).map(p => [p[1], p[2]]);
+        if (pts.length > 1) { dr.line(pts, me.god ? [255, 200, 60, 170] : [110, 190, 255, 170], 10); dr.line(pts, [255, 255, 255, 190], 4); }
+        drawHammer(dr, h.x, h.y, h.rot, me.god > 0, (h.esc || 1) * (me.god ? 1.15 : 1));
+      }
     },
     aura(E, me, ctx, dr, bx, by) { if (me.god) godAuraDraw(ctx, bx, by, GOD_R, [255, 205, 60]); },
     overlay(E, me, ctx, dr, bx, by) {
@@ -985,7 +995,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
       ? { acc: 0.5, vmax: 14, punch: [ARMY_PUNCH, 12], glow: ULT_COL }
       : { acc: 0.32, vmax: 12, orbit: 300, glow: [90, 200, 130], shoot: (E, u) => {
         const tg = E.foe_of(u), ang = atan2(tg.y - u.y, tg.x - u.x);
-        E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 25, vy: sin(ang) * 25, team: u.team, col: [160, 255, 200], glow: [40, 160, 90], dmg: 2.5, r: 11, trail: [], home: 0.01, kind: "dagger", tipo: "corte" });
+        E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 25, vy: sin(ang) * 25, team: u.team, col: [160, 255, 200], glow: [40, 160, 90], dmg: 2.5, r: 13, trail: [], home: 0.01, kind: "dagger", tipo: "corte" });
         return (2.2 * E.FPS) | 0;
       } };
     u.spr = fakeSpr; u.st.born = E.f;
@@ -1002,9 +1012,9 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
       E.SHOT_KINDS.dagger = {
         draw: (E, s, ctx, dr) => {
           const a = atan2(s.vy, s.vx), c = cos(a), sn = sin(a), P = (x, y) => [s.x + x * c - y * sn, s.y + x * sn + y * c];
-          dr.line([P(-30, 0), P(-8, 0)], [90, 240, 140], 4);
-          dr.polygon([P(-8, -6), P(22, 0), P(-8, 6)], [235, 245, 240], [140, 160, 150], 1);
-          dr.line([P(-14, -8), P(-14, 8)], [245, 190, 50], 5);
+          dr.line([P(-44, 0), P(-10, 0)], [90, 240, 140], 7);
+          dr.polygon([P(-10, -9), P(34, 0), P(-10, 9)], [235, 245, 240], [60, 80, 70], 3);
+          dr.line([P(-16, -12), P(-16, 12)], [245, 190, 50], 7);
         },
         hit: (E, s, u, dd) => { E.burst(s.x, s.y, 10, [120, 255, 170], 3, 9, 12); if (u.main && dd) E.float_text(u, `-${round(dd)}`, [150, 255, 190]); },
       };
@@ -1014,7 +1024,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
       const tg = E.nearest(me.team, ox, oy) || E.foe_of(me), ang = atan2(tg.y - oy, tg.x - ox);
       for (const k of [-1, 1]) {
         const a = ang + k * 0.09;
-        E.shots.push({ x: ox + cos(a) * (me.r + 8), y: oy + sin(a) * (me.r + 8), vx: cos(a) * 27, vy: sin(a) * 27, team: me.team, col: [160, 255, 200], glow: [40, 160, 90], dmg: DAG_DMG * mult, r: 12, trail: [], home: 0.012, kind: "dagger", tipo: "corte" });
+        E.shots.push({ x: ox + cos(a) * (me.r + 8), y: oy + sin(a) * (me.r + 8), vx: cos(a) * 27, vy: sin(a) * 27, team: me.team, col: [160, 255, 200], glow: [40, 160, 90], dmg: DAG_DMG * mult, r: 14, trail: [], home: 0.012, kind: "dagger", tipo: "corte" });
       }
       E.ev("slash", ox);
     },
@@ -1072,16 +1082,17 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
 // ---------------- CAPITÃO AMÉRICA ----------------
 (() => {
   const COLOR = [80, 150, 255], ULT_COL = [255, 90, 80];
-  const SH_DMG = 5, CHARGE_DMG = 11, CHARGE_CD = 6.0, ULT_DMG = 5, ULT_BOUNCES = 6, BASH = 4;
+  const SH_DMG = 4.2, CHARGE_DMG = 10, CHARGE_CD = 6.0, ULT_DMG = 4.2, ULT_BOUNCES = 6, BASH = 4;  // revisao 20/12: escudo 5->4.2, investida 11->10, ULT 5->4.2/quique
   const BALL = {};
   const spriteOf = (me, ang) => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(BALL, k, () => make_face_ball([[70, 120, 215], [40, 80, 170]], [255, 255, 255], [110, 170, 255], capitao_face(), dirAng(k), me.base_r, false, capitao_wings())); };
   function drawShield(dr, x, y, r, rot) {
     // escudo so com aneis (ficha da Ultronica), sem estrela
-    dr.ellipse([x - r, y - r, x + r, y + r], [215, 40, 50], [120, 15, 25], 3);
+    dr.ellipse([x - r, y - r, x + r, y + r], [215, 40, 50], [120, 15, 25], 5);
     dr.ellipse([x - r * 0.78, y - r * 0.78, x + r * 0.78, y + r * 0.78], [250, 250, 255]);
     dr.ellipse([x - r * 0.56, y - r * 0.56, x + r * 0.56, y + r * 0.56], [215, 40, 50]);
     dr.ellipse([x - r * 0.36, y - r * 0.36, x + r * 0.36, y + r * 0.36], [40, 90, 200]);
-    const a = rot; dr.line([[x + cos(a) * r * 0.36, y + sin(a) * r * 0.36], [x + cos(a) * r * 0.95, y + sin(a) * r * 0.95]], [255, 255, 255, 160], 5);
+    const a = rot; dr.line([[x + cos(a) * r * 0.36, y + sin(a) * r * 0.36], [x + cos(a) * r * 0.95, y + sin(a) * r * 0.95]], [255, 255, 255, 170], 7);
+    dr.arc([x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9], -140, -60, [255, 255, 255, 190], 5);
   }
   const C = {
     NAME: "CAPITÃO AMÉRICA", SIZE: "medio", COLOR, ULT_COL, BODY: [50, 100, 200], BOOM_COLS: [[255, 120, 110], [255, 255, 255], [80, 150, 255]],
@@ -1093,7 +1104,8 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     basic(E, me, ox, oy, mult = 1.0) {
       ox = ox ?? me.x; oy = oy ?? me.y;
       const tg = E.nearest(me.team, ox, oy) || E.foe_of(me), ang = atan2(tg.y - oy, tg.x - ox);
-      me.st.shields.push({ x: ox + cos(ang) * (me.r + 10), y: oy + sin(ang) * (me.r + 10), vx: cos(ang) * 31, vy: sin(ang) * 31, bounces: 0, maxB: 2, phase: "out", t: 0, rot: 0, dmg: SH_DMG * mult, hit: new Set(), path: [], ult: false });
+      const esc = me.base_r / 70;
+      me.st.shields.push({ x: ox + cos(ang) * (me.r + 28 * esc), y: oy + sin(ang) * (me.r + 28 * esc), vx: cos(ang) * 31, vy: sin(ang) * 31, bounces: 0, maxB: 2, phase: "out", t: 0, rot: 0, r: 46 * esc, esc, dmg: SH_DMG * mult, hit: new Set(), path: [], ult: false });
       E.ev("throw", ox);
     },
     contact(E, me, foe, nx, ny, mx, my) {
@@ -1107,7 +1119,8 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     },
     ult_start(E, me) {
       const foe = E.foe_of(me), ang = atan2(foe.y - me.y, foe.x - me.x);
-      me.st.shields.push({ x: me.x + cos(ang) * (me.r + 12), y: me.y + sin(ang) * (me.r + 12), vx: cos(ang) * 36, vy: sin(ang) * 36, bounces: 0, maxB: ULT_BOUNCES, phase: "out", t: 0, rot: 0, dmg: ULT_DMG, hit: new Set(), path: [], ult: true });
+      const esc = me.base_r / 70;
+      me.st.shields.push({ x: me.x + cos(ang) * (me.r + 28 * esc), y: me.y + sin(ang) * (me.r + 28 * esc), vx: cos(ang) * 36, vy: sin(ang) * 36, bounces: 0, maxB: ULT_BOUNCES, phase: "out", t: 0, rot: 0, r: 52 * esc, esc, dmg: ULT_DMG, hit: new Set(), path: [], ult: true });
       E.burst(me.x, me.y, 44, [255, 150, 140], 4, 15, 22); E.rings.push([me.x, me.y, me.r + 26, 20, 22, ULT_COL]); E.ev("throw", me.x);
     },
     ult_active: (E, me) => me.st.shields.some(s => s.ult),
@@ -1142,14 +1155,15 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
           const a = atan2(me.y - s.y, me.x - s.x);
           s.vx += cos(a) * 6; s.vy += sin(a) * 6;
           const sp = hypot(s.vx, s.vy) || 1; if (sp > 36) { s.vx *= 36 / sp; s.vy *= 36 / sp; }
-          if (hypot(me.x - s.x, me.y - s.y) < me.r + 18 && s.t > 16) { st.shields.splice(st.shields.indexOf(s), 1); E.burst(s.x, s.y, 8, [170, 210, 255], 2, 7, 10); continue; }
+          if (hypot(me.x - s.x, me.y - s.y) < me.r + 26 * (s.esc || 1) && s.t > 16) { st.shields.splice(st.shields.indexOf(s), 1); E.burst(s.x, s.y, 8, [170, 210, 255], 2, 7, 10); continue; }
         }
         s.x += s.vx; s.y += s.vy;
         let bounced = false;
-        if (s.x < E.AX0 + 26) { s.x = E.AX0 + 26; s.vx = abs(s.vx); bounced = true; }
-        if (s.x > E.AX1 - 26) { s.x = E.AX1 - 26; s.vx = -abs(s.vx); bounced = true; }
-        if (s.y < E.AY0 + 26) { s.y = E.AY0 + 26; s.vy = abs(s.vy); bounced = true; }
-        if (s.y > E.AY1 - 26) { s.y = E.AY1 - 26; s.vy = -abs(s.vy); bounced = true; }
+        const mg = (s.r || 46) - 4;
+        if (s.x < E.AX0 + mg) { s.x = E.AX0 + mg; s.vx = abs(s.vx); bounced = true; }
+        if (s.x > E.AX1 - mg) { s.x = E.AX1 - mg; s.vx = -abs(s.vx); bounced = true; }
+        if (s.y < E.AY0 + mg) { s.y = E.AY0 + mg; s.vy = abs(s.vy); bounced = true; }
+        if (s.y > E.AY1 - mg) { s.y = E.AY1 - mg; s.vy = -abs(s.vy); bounced = true; }
         if (bounced && s.phase === "out") {
           s.bounces += 1; s.hit = new Set();
           E.burst(s.x, s.y, 12, [255, 200, 190], 3, 9, 12); E.ev("wallhit", s.x);
@@ -1161,7 +1175,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
           }
         }
         for (const u of E.enemies(me.team)) {
-          if (s.hit.has(u) || hypot(s.x - u.x, s.y - u.y) > u.r + 26) continue;
+          if (s.hit.has(u) || hypot(s.x - u.x, s.y - u.y) > u.r + (s.r || 46) - 6) continue;
           s.hit.add(u);
           if (u.main && E.try_dodge(u, "shield")) continue;
           const dd = E.damage(u, s.dmg, s.x, s.y, [170, 210, 255], ["path", s.path.slice(), COLOR]);
@@ -1176,10 +1190,10 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
       }
     },
     draw_top(E, me, ctx, dr) {
-      for (const s of me.st.shields) drawShield(dr, s.x, s.y, s.ult ? 34 : 30, s.rot);
+      for (const s of me.st.shields) drawShield(dr, s.x, s.y, s.r || (s.ult ? 52 : 46), s.rot);
       if (E.f < me.st.charge_until) {
         const a = atan2(me.vy, me.vx);
-        drawShield(dr, me.x + cos(a) * (me.r + 8), me.y + sin(a) * (me.r + 8), 40, E.f * 0.2);
+        drawShield(dr, me.x + cos(a) * (me.r + 8), me.y + sin(a) * (me.r + 8), 55 * me.base_r / 70, E.f * 0.2);
       }
     },
     end(E, me) { me.st.shields.length = 0; },
@@ -1194,14 +1208,14 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
 // ---------------- CAVEIRA VERMELHA ----------------
 (() => {
   const COLOR = [255, 70, 60], ULT_COL = [110, 205, 255], GOD_R = 88;
-  const SHOT_DMG = 5.5, SHOT_DMG_G = 8, GRE_DMG = 20, GRE_CD = 6.0, HYDRA_CD = 10.0, PUNCH = 4;
-  const BALL = {}, GOD = {}, BOT = {};
+  const SHOT_DMG = 6, SHOT_DMG_G = 8.5, GRE_DMG = 20, GRE_CD = 6.0, HYDRA_CD = 10.0, PUNCH = 4;  // revisao 20/12: tiro 5.5->6/8->8.5
+  const BALL = {}, GOD = {}, HYDRA_SPR = {};
   const spriteOf = (me, ang, god) => {
     const k = pmod(round(ang / TAU * 24), 24);
     if (god) return spriteCache(GOD, k, () => make_face_ball([[235, 60, 55], [165, 25, 30]], [140, 220, 255], [110, 205, 255], caveira_face({ god: true }), dirAng(k), GOD_R));
     return spriteCache(BALL, k, () => make_face_ball([[225, 55, 55], [155, 22, 28]], [255, 255, 255], [255, 90, 80], caveira_face(), dirAng(k), me.base_r));
   };
-  const botSpr = ang => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(BOT, k, () => make_bot(dirAng(k), 34)); };
+  const hydraSpr = ang => { const k = pmod(round(ang / TAU * 24), 24); return spriteCache(HYDRA_SPR, k, () => make_hydra(dirAng(k), 34)); };
   const C = {
     NAME: "CAVEIRA VERMELHA", SIZE: "medio", COLOR, ULT_COL, BODY: [200, 40, 45], BOOM_COLS: [[255, 160, 140], [255, 255, 255], [110, 205, 255]], GOD_R,
     SHARDS: [[225, 55, 55], [155, 22, 28], [250, 250, 255], [40, 40, 50]], THEME: [[255, 70, 60], [54, 22, 24], [28, 11, 13], [20, 9, 11]],
@@ -1209,10 +1223,20 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     sprite(E, me, ang) { return spriteOf(me, ang, me.god > 0); },
     setup(E, me) {
       me.st = { burst_n: 0, burst_t: 0, burst_ang: 0, burst_org: null, grenades: [], next_gre: 4.0 * E.FPS, next_hydra: 6.0 * E.FPS };
+      E.SHOT_KINDS.hydra = {
+        draw: (E, s, ctx, dr) => {
+          const a = atan2(s.vy, s.vx);
+          dr.line([[s.x - cos(a) * 44, s.y - sin(a) * 44], [s.x, s.y]], [40, 160, 75, 190], 10);
+          dr.line([[s.x - cos(a) * 44, s.y - sin(a) * 44], [s.x, s.y]], [150, 255, 175], 4);
+          dr.ellipse([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], [140, 255, 160], [18, 80, 38], 3);
+          dr.ellipse([s.x - s.r * 0.45, s.y - s.r * 0.45, s.x + s.r * 0.45, s.y + s.r * 0.45], [255, 255, 255]);
+        },
+        hit: (E, s, u, dd) => { E.burst(s.x, s.y, 10, [140, 255, 160], 3, 9, 12); if (u.main && dd) E.float_text(u, `-${round(dd)}`, [150, 255, 175]); },
+      };
       E.SHOT_KINDS.energy = {
         draw: (E, s, ctx, dr) => {
           const a = atan2(s.vy, s.vx);
-          dr.line([[s.x - cos(a) * 34, s.y - sin(a) * 34], [s.x, s.y]], s.glow, 7);
+          dr.line([[s.x - cos(a) * 48, s.y - sin(a) * 48], [s.x, s.y]], s.glow, 10);
           dr.ellipse([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], s.col);
           dr.ellipse([s.x - s.r * 0.45, s.y - s.r * 0.45, s.x + s.r * 0.45, s.y + s.r * 0.45], [255, 255, 255]);
         },
@@ -1248,7 +1272,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
           const [ox, oy, mult] = st.burst_org, g = me.god > 0;
           const a = st.burst_ang + E.rng.uniform(-0.03, 0.03);
           E.shots.push({ x: ox + cos(a) * (me.r + 8), y: oy + sin(a) * (me.r + 8), vx: cos(a) * (g ? 34 : 31), vy: sin(a) * (g ? 34 : 31), team: me.team,
-            col: g ? [150, 225, 255] : [255, 120, 90], glow: g ? [40, 120, 200] : [170, 40, 30], dmg: (g ? SHOT_DMG_G : SHOT_DMG) * mult, r: g ? 15 : 11,
+            col: g ? [150, 225, 255] : [255, 120, 90], glow: g ? [40, 120, 200] : [170, 40, 30], dmg: (g ? SHOT_DMG_G : SHOT_DMG) * mult, r: g ? 18 : 14,
             trail: [], home: g ? 0.03 : 0, kind: "energy", tipo: "raio" });
           E.ev("repulsor", ox);
         }
@@ -1284,17 +1308,20 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
       if (st.bb_passive_caveira !== false && f >= st.next_hydra) {
         st.next_hydra += HYDRA_CD * E.FPS;
         const nb = E.bots.filter(u => !u.dead && u.team === me.team && u.kind === "hydra").length;
-        if (!me.frozen && nb < 3 && E.end_f === null) {
+        if (!me.frozen && nb < 2 && E.end_f === null) {
           const a = E.rng.uniform(0, 6.28);
           const u = new E.Unit("HYDRA", [90, 160, 90], me.x + cos(a) * (me.r + 60), me.y + sin(a) * (me.r + 60), 34, 26, me.team, false);
           u.x = clamp(u.x, E.AX0 + 35, E.AX1 - 35); u.y = clamp(u.y, E.AY0 + 35, E.AY1 - 35);
           E.launch(u, a, 9); u.kind = "hydra"; u.cool = 30;
-          u.ai = { acc: 0.4, vmax: 11, orbit: 340, glow: [90, 200, 110], label: "HYDRA", shoot: (E, u) => {
+          // orbita no sentido contrario e atira rajada de 2 (1.5+1.5, mesmo DPS)
+          u.ai = { acc: 0.4, vmax: 11, orbit: 290, orbit_dir: -1, glow: [120, 255, 140], label: "HYDRA", shoot: (E, u) => {
             const tg = E.foe_of(u), ang = atan2(tg.y - u.y, tg.x - u.x);
-            E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 26, vy: sin(ang) * 26, team: u.team, col: [140, 255, 160], glow: [40, 140, 70], dmg: 3, r: 9, trail: [], home: 0, kind: "energy", tipo: "tiro" });
-            E.ev("botshot", u.x); return (2.5 * E.FPS) | 0;
+            E.shots.push({ x: u.x + cos(ang) * u.r, y: u.y + sin(ang) * u.r, vx: cos(ang) * 26, vy: sin(ang) * 26, team: u.team, col: [140, 255, 160], glow: [40, 140, 70], dmg: 1.75, r: 11, trail: [], home: 0, kind: "hydra", tipo: "tiro" });
+            E.ev("botshot", u.x);
+            if (!u.st.burst2) { u.st.burst2 = true; return 8; }
+            u.st.burst2 = false; return 67;
           } };
-          u.spr = botSpr; E.bots.push(u);
+          u.spr = hydraSpr; E.bots.push(u);
           E.burst(u.x, u.y, 22, [90, 200, 110], 3, 10, 16); E.ev("summon", u.x);
         }
       }
@@ -1314,7 +1341,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
       for (const g of me.st.grenades) {
         const y = g.y - (g.h || 0);
         dr.ellipse([g.x - 16, g.y + 10, g.x + 16, g.y + 20], [8, 6, 8]);
-        dr.ellipse([g.x - 17, y - 17, g.x + 17, y + 17], [42, 60, 42], [18, 28, 18], 3);
+        dr.ellipse([g.x - 20, y - 20, g.x + 20, y + 20], [42, 60, 42], [18, 28, 18], 3);
         dr.rect([g.x - 6, y - 26, g.x + 6, y - 14], [120, 125, 130]);
         dr.line([[g.x, y - 26], [g.x + 14, y - 34]], [200, 170, 120], 4);
         if (g.t >= g.T && ((E.f / 3) | 0) % 2) dr.ellipse([g.x - 7, y - 7, g.x + 7, y + 7], [255, 90, 60]);
@@ -1335,14 +1362,14 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     },
     draw_win: raysWin(COLOR),
   };
-  C.warm = () => { for (let k = 0; k < 24; k++) botSpr(k * TAU / 24); };
+  C.warm = () => { for (let k = 0; k < 24; k++) hydraSpr(k * TAU / 24); };
   CHARS.caveira = C;
 })();
 
 // ---------------- SUPERMAN ----------------
 (() => {
   const COLOR = [70, 140, 255], ULT_COL = [255, 205, 70], GOD_R = 88;
-  const BREATH_DMG = 5, BREATH_DMG_G = 8, HEAT_DMG = 17, HEAT_CD = 6.0, PUNCH = 6, PUNCH_G = 9;
+  const BREATH_DMG = 5.5, BREATH_DMG_G = 8.5, HEAT_DMG = 18, HEAT_CD = 6.0, PUNCH = 6, PUNCH_G = 9;  // revisao 20/12: sopro 5->5.5/8->8.5, visao 17->18
   const BALL = {}, GOD = {};
   const spriteOf = (me, ang, god) => {
     const k = pmod(round(ang / TAU * 24), 24);
@@ -1497,7 +1524,7 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
   };
   function omegaShot(E, me, ox, oy, ang, dmg, home) {
     E.shots.push({ x: ox + cos(ang) * (me.r + 6), y: oy + sin(ang) * (me.r + 6), vx: cos(ang) * 21, vy: sin(ang) * 21, team: me.team,
-      col: [255, 90, 70], glow: [170, 30, 25], dmg, r: 14, trail: [], home, kind: "omega", tipo: "raio" });
+      col: [255, 90, 70], glow: [170, 30, 25], dmg, r: 14, trail: [], trail_n: 10, home, kind: "omega", tipo: "raio" });
   }
   const C = {
     NAME: "DARKSEID", SIZE: "grande", COLOR, ULT_COL, BODY: [110, 115, 128], BOOM_COLS: [[255, 150, 130], [255, 255, 255], [90, 105, 160]],
@@ -1510,9 +1537,10 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
         draw: (E, s, ctx, dr) => {
           // raio em zigue-zague: segmentos entre os pontos do rastro
           const pts = s.trail.concat([[s.x, s.y]]);
-          if (pts.length > 1) { dr.line(pts, [170, 30, 25], 11); dr.line(pts, [255, 90, 70], 6); dr.line(pts, [255, 235, 215], 2.5); }
-          dr.ellipse([s.x - 13, s.y - 13, s.x + 13, s.y + 13], [255, 110, 85]);
-          dr.ellipse([s.x - 6, s.y - 6, s.x + 6, s.y + 6], [255, 245, 230]);
+          if (pts.length > 1) { dr.line(pts, [170, 30, 25], 17); dr.line(pts, [255, 90, 70], 10); dr.line(pts, [255, 235, 215], 4); }
+          dr.ellipse([s.x - 22, s.y - 22, s.x + 22, s.y + 22], [255, 90, 70, 90]);
+          dr.ellipse([s.x - 18, s.y - 18, s.x + 18, s.y + 18], [255, 110, 85], [150, 35, 28], 3);
+          dr.ellipse([s.x - 9, s.y - 9, s.x + 9, s.y + 9], [255, 245, 230]);
         },
         hit: (E, s, u, dd) => { E.burst(s.x, s.y, 18, [255, 120, 90], 3, 12, 14); E.rings.push([s.x, s.y, 16, 12, 12, [255, 140, 110]]); if (u.main && dd) E.float_text(u, `-${round(dd)}`, [255, 160, 140]); },
       };

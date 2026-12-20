@@ -219,7 +219,7 @@ function bbBuildChar(def) {
     hit: (E, s, u, dd) => {
       const m = E.balls[s.team];
       if (!dd || !m || m.dead || !m.ch || m.ch.__bb || m.ch.NAME !== "DOUTOR DESTINO") return;
-      const h_ = E.heal(m, dd * 0.2); if (h_ > 0) { m.st.steal.push([u.x, u.y, 0, h_]); E.ev("steal", u.x); }
+      const h_ = E.heal(m, dd * 0.16)  // roubo do Destino (revisao 20/12: 20%->16%); if (h_ > 0) { m.st.steal.push([u.x, u.y, 0, h_]); E.ev("steal", u.x); }
     },
   });
   const C = {
@@ -253,11 +253,11 @@ function bbBuildChar(def) {
     },
     dodge(E, me, kind) { return (def.passive === "aranha" || def.passive === "loki") ? src(def.passive).dodge(E, me, kind) : false; },
     damage_out(E, me, dmg) {
-      if (def.passive === "thor" && dmg > 0 && me.hp > 0 && !me.god && E.end_f === null) me.ult = min(100, me.ult + dmg * 0.22);
+      if (def.passive === "thor" && dmg > 0 && me.hp > 0 && !me.god && E.end_f === null) me.ult = min(100, me.ult + dmg * 0.12);  // Digno (era 0.22; carga global subiu)
       if (def.ult === "superman" && me.god) dmg = src("superman").damage_out(E, me, dmg);
       if (def.passive === "hulk" || def.passive === "wolverine") return src(def.passive).damage_out(E, me, dmg);
       if (def.passive === "destino" && dmg > 0 && me.hp > 0) {
-        const h_ = E.heal(me, dmg * 0.2);
+        const h_ = E.heal(me, dmg * 0.16);
         if (h_ > 0) { const foe = E.foe_of(me); if (me.st.steal) me.st.steal.push([foe.x, foe.y, 0, h_]); E.ev("steal", me.x); }
       }
       return dmg;

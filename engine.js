@@ -127,8 +127,9 @@ function Battle(nameA, nameB, SEED, mult) {
     if (u.main && u.hp <= 0 && E.KILL === null && src !== null) E.KILL = src;
     if (E.end_f === null) {
       const att = balls[1 - u.team];
-      if (att.ult < 100 && !ult_active(att)) att.ult = min(100, att.ult + dmg * 0.42);
-      if (u.main && u.ult < 100 && !ult_active(u)) u.ult = min(100, u.ult + dmg * 0.3);
+      // carga de ULT (revisao 20/12: ULT mais cedo, ~20s; era 0.42/0.30 sem passiva)
+      if (att.ult < 100 && !ult_active(att)) att.ult = min(100, att.ult + dmg * 0.58);
+      if (u.main && u.ult < 100 && !ult_active(u)) u.ult = min(100, u.ult + dmg * 0.42);
     }
     if (!u.main && u.hp <= 0 && !u.dead) {
       u.dead = true; burst(u.x, u.y, 26, [170, 175, 185], 4, 12, 20); burst(u.x, u.y, 10, team_col(balls[u.team]), 3, 8, 16); ev("botdie", u.x);
@@ -417,6 +418,8 @@ function Battle(nameA, nameB, SEED, mult) {
   E.finished = () => (E.end_f !== null && E.f - E.end_f > CELEB + 4.5 * FPS) || E.f > 120 * FPS;
 
   function simBlock(f) {
+    // carga passiva de ULT por tempo (0.5/s) p/ ninguem ficar sem ULT
+    if (E.end_f === null) for (const b of balls) if (!b.dead && b.ult < 100 && !ult_active(b)) b.ult = min(100, b.ult + 0.5 / FPS);
     for (const b of balls) {
       if (b.dead) continue;
       if (b.frozen) {
@@ -437,7 +440,7 @@ function Battle(nameA, nameB, SEED, mult) {
       if (u.expire !== null && f >= u.expire) { u.dead = true; burst(u.x, u.y, 26, ai.glow || [200, 200, 210], 4, 14, 20); ev("armor_off", u.x); continue; }
       let tg = balls[1 - u.team]; if (ai.target_nearest) tg = nearest(u.team, u.x, u.y) || tg;
       const dx = tg.x - u.x, dy = tg.y - u.y, dist = hypot(dx, dy) || 1; const acc = ai.acc ?? 0.35, vmax = ai.vmax ?? 10;
-      if (ai.orbit) { const sgn = dist > ai.orbit ? 1 : -1; u.vx += (dx / dist * sgn - dy / dist * 0.7) * acc; u.vy += (dy / dist * sgn + dx / dist * 0.7) * acc; }
+      if (ai.orbit) { const sgn = dist > ai.orbit ? 1 : -1, od = ai.orbit_dir || 1; u.vx += (dx / dist * sgn - dy / dist * 0.7 * od) * acc; u.vy += (dy / dist * sgn + dx / dist * 0.7 * od) * acc; }
       else { u.vx += dx / dist * acc; u.vy += dy / dist * acc; }
       if (ai.dash) {
         u.cool += 1;
@@ -529,7 +532,7 @@ function Battle(nameA, nameB, SEED, mult) {
     for (const b_ of balls) if (b_.god && E.end_f === null) { b_.god -= 1; if (b_.god === 0) { b_.r = b_.base_r; hook(b_, "ult_end"); ev("armor_off", b_.x); } }
     for (const u of bots) { const ai = u.ai || {}; if (u.dead || E.end_f !== null || !ai.shoot) continue; u.cool -= 1; if (u.cool <= 0) u.cool = ai.shoot(E, u); }
     for (const s of shots.slice()) {
-      s.trail.push([s.x, s.y]); if (s.trail.length > 6) s.trail.shift(); (s.path = s.path || []).push([f, s.x, s.y]);
+      s.trail.push([s.x, s.y]); if (s.trail.length > (s.trail_n || 6)) s.trail.shift(); (s.path = s.path || []).push([f, s.x, s.y]);
       if (s.home) {
         const tg = nearest(s.team, s.x, s.y);
         if (tg) { const want = atan2(tg.y - s.y, tg.x - s.x); let cur = atan2(s.vy, s.vx); const sp = hypot(s.vx, s.vy); const da = pmod(want - cur + PI, TAU) - PI; cur += clamp(da, -s.home, s.home); s.vx = cos(cur) * sp; s.vy = sin(cur) * sp; }

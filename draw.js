@@ -376,7 +376,7 @@ function draw_missile(ctx, m) {
   ctx.restore();
 }
 function draw_bolt(ctx, x, y, a) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); const d = new Dr(ctx); d.rrect([-27, -9, 27, 9], 9, [120, 225, 255], [255, 255, 255], 3); ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); const d = new Dr(ctx); d.rrect([-32, -11, 32, 11], 11, [120, 225, 255], [255, 255, 255], 3); d.rrect([-20, -5, 24, 5], 5, [235, 252, 255]); ctx.restore();
 }
 
 // ---------- quadro completo ----------
