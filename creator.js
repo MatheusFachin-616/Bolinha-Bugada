@@ -50,32 +50,38 @@ const bbTint = (c, t) => cmix(c, [255, 255, 255], t);
 const bbShade = (c, k) => cmul(c, k);
 const bbLum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 function bbBright(c) { let o = c.slice(); while (bbLum(o) < 95) o = bbTint(o, 0.18); return o; }
-// recolore um sprite pronto trocando o matiz (preserva branco dos olhos/dentes e contornos pretos)
-function bbTintCanvas(src, target) {
-  try {
-    const cv = mkCanvas(src.width, src.height), ctx = cv.getContext("2d");
-    ctx.drawImage(src, 0, 0); cv.lw = src.lw;
-    const img = ctx.getImageData(0, 0, src.width, src.height), d = img.data;
-    const [tr, tg, tb] = target.map(v => v / 255), tmx = Math.max(tr, tg, tb), tmn = Math.min(tr, tg, tb);
-    let th = 0; const td = tmx - tmn;
-    if (td > 0) { if (tmx === tr) th = ((tg - tb) / td) % 6; else if (tmx === tg) th = (tb - tr) / td + 2; else th = (tr - tg) / td + 4; th *= 60; if (th < 0) th += 360; }
-    const ts = tmx === 0 ? 0 : td / tmx;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 8) continue;
-      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
-      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-      if (l > 0.93 || l < 0.035) continue;
-      const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1) || 1);
-      const ns = clamp(s * 0.35 + ts * 0.75, 0, 0.92);
-      const c_ = (1 - Math.abs(2 * l - 1)) * ns, x_ = c_ * (1 - Math.abs(((th / 60) % 2) - 1)), m_ = l - c_ / 2;
-      let rgb; const h6 = th / 60;
-      if (h6 < 1) rgb = [c_, x_, 0]; else if (h6 < 2) rgb = [x_, c_, 0]; else if (h6 < 3) rgb = [0, c_, x_];
-      else if (h6 < 4) rgb = [0, x_, c_]; else if (h6 < 5) rgb = [x_, 0, c_]; else rgb = [c_, 0, x_];
-      d[i] = (rgb[0] + m_) * 255; d[i + 1] = (rgb[1] + m_) * 255; d[i + 2] = (rgb[2] + m_) * 255;
+// A cor escolhida E a cor do corpo: preto = preto, branco = branco. Nada de
+// clarear/saturar por cima (a versao antiga trocava so o matiz do sprite do
+// Aranha e preservava o brilho original: preto e branco saiam rosados iguais).
+// So a borda ganha contraste leve pra bolinha nao sumir no fundo escuro.
+function bbEdge(c) { const l = bbLum(c); return l < 42 ? bbTint(c, 0.32) : l > 212 ? bbShade(c, 0.72) : bbShade(c, 0.78); }
+// detalhe (teia, orelha) em contraste legivel sobre o corpo, sem virar outra cor
+function bbDetail(c) { return bbLum(c) < 80 ? bbTint(c, 0.42) : bbShade(c, 0.42); }
+// rosto do Aranha desenhado ja na cor escolhida (o spider_face original e
+// vermelho/azul fixo e cobre quase toda a bolinha)
+function bbSpiderFace(col) {
+  return (d, P, q) => {
+    d.rect([...P(-80, 30), ...P(80, 90)], bbShade(col, 0.82));
+    d.ellipse([...P(-62, -70), ...P(62, 56)], col);
+    sp_webs(d, P, q, bbDetail(col));
+    for (const sx of [-1, 1]) sp_lens(d, P, q, sx);
+  };
+}
+// mascara do Wolverine tambem na cor escolhida (a original e amarela fixa e
+// cobre metade da bolinha); queixo de pele e olhos brancos ficam
+function bbWolvFace(col, berserk) {
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    d.chord(b(-46, -40, 46, 64), 0, 180, [236, 190, 150]);
+    d.rect(b(-46, 10, 46, 14), [236, 190, 150]);
+    for (const sx of [-1, 1]) d.polygon([P(sx * 46, 6), P(sx * 30, 10), P(sx * 26, 36), P(sx * 38, 44), P(sx * 48, 26)], [60, 50, 46]);
+    d.chord(b(-60, -76, 60, 40), 180, 360, col); d.rect(b(-60, -18, 60, 10), col);
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 4, -2), P(sx * 22, -14), P(sx * 44, -60), P(sx * 58, -70), P(sx * 50, -30), P(sx * 40, 4), P(sx * 14, 8)], bbDetail(col));
+      d.polygon([P(sx * 8, -2), P(sx * 30, -12), P(sx * 34, -4), P(sx * 12, 4)], berserk ? [255, 70, 60] : [250, 252, 255]);
     }
-    ctx.putImageData(img, 0, 0);
-    return cv;
-  } catch (e) { return src; }
+    d.line([P(-12, 30), P(0, 26), P(12, 30)], [120, 60, 50], Lq(q, 3.5));
+  };
 }
 
 // ---------- definicao ----------
@@ -96,26 +102,23 @@ function bbSanitizeDef(raw) {
 // ---------- sprite proprio a partir dos assets de rostos (sem tocar no cache dos originais) ----------
 function bbMakeSprite(def, col, ang, r, god, berserk) {
   const face = god && ["destino", "hulk", "venom"].includes(def.ult) ? def.ult : def.face;
-  const body = [bbTint(col, 0.05), bbShade(col, 0.5)], glowc = col, border = bbTint(col, 0.3);
+  const body = [bbTint(col, 0.07), bbShade(col, 0.74)], glowc = bbEdge(col), border = bbEdge(col);
   if (face === "ferro") {
-    return make_ball(true, ang, r, { body, plate: [bbTint(col, 0.55), bbTint(col, 0.2)], eye: [150, 240, 255], border, glow: glowc });
+    return make_ball(true, ang, r, { body, plate: [bbTint(col, 0.22), bbTint(col, 0.04)], eye: [150, 240, 255], border, glow: glowc });
   }
   if (face === "destino") {
-    const mask = [cmix([232, 236, 242], col, 0.45), cmix([125, 131, 141], col, 0.55)];
+    const mask = [cmix(col, [232, 236, 242], 0.22), cmix(col, [125, 131, 141], 0.3)];
     const sty = god
-      ? { god: true, crown: "ring", body: [bbTint(col, 0.86), bbTint(col, 0.6)], mask, eye: bbTint(col, 0.35), border: [255, 210, 80], glow: glowc }
+      ? { god: true, crown: "ring", body: [bbTint(col, 0.28), bbShade(col, 0.85)], mask, eye: bbTint(col, 0.35), border: [255, 210, 80], glow: glowc }
       : { body, mask, eye: bbTint(col, 0.35), border, glow: glowc };
     return make_ball(false, ang, r, sty);
   }
   if (face === "hulk") return make_face_ball(body, god ? bbTint(col, 0.3) : border, glowc, (d, P, q) => hulk_face(d, P, q, god), ang, r);
-  if (face === "wolverine") return make_face_ball(body, border, berserk ? [255, 70, 50] : glowc, (d, P, q) => wolv_face(d, P, q, berserk), ang, r);
+  if (face === "wolverine") return make_face_ball(body, border, berserk ? [255, 70, 50] : glowc, bbWolvFace(col, berserk), ang, r);
   if (face === "venom") {
-    const dark = [cmix(col, [10, 10, 14], 0.42), cmix(col, [4, 4, 6], 0.62)];
-    return make_face_ball(dark, bbTint(col, 0.2), glowc, (d, P, q) => venom_face(d, P, q, god), ang, r, god);
+    return make_face_ball(body, border, glowc, (d, P, q) => venom_face(d, P, q, god), ang, r, god);
   }
-  // aranha: o rosto cobre quase tudo, entao gera no padrao e recolore o sprite inteiro
-  const spr = make_face_ball([[225, 45, 55], [140, 15, 25]], [255, 255, 255], [255, 90, 90], spider_face, ang, r);
-  return bbTintCanvas(spr, col);
+  return make_face_ball(body, border, glowc, bbSpiderFace(col), ang, r);
 }
 
 // ---------- monta o personagem jogavel ----------
@@ -304,7 +307,7 @@ if (typeof localStorage !== "undefined") BBCreator.load();
 if (typeof document !== "undefined" && document.getElementById("creator")) {
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const PALETTE = ["#e63c3c", "#ff7a1a", "#ffcd28", "#3ecf5a", "#18b7a6", "#2f9df4", "#3b5bff", "#7c4dff", "#c44dff", "#ff4d9d", "#8d5a2b", "#f2f2f2", "#9aa0b4", "#2b2f3a"];
+  const PALETTE = ["#e63c3c", "#ff7a1a", "#ffcd28", "#3ecf5a", "#18b7a6", "#2f9df4", "#3b5bff", "#7c4dff", "#c44dff", "#ff4d9d", "#8d5a2b", "#ffffff", "#9aa0b4", "#000000"];
   let draft = bbSanitizeDef({ name: "Bolinha Nova", size: "medio", color: "#7c4dff", face: "aranha", basic: "ferro", special: "hulk", ult: "wolverine", passive: "aranha" });
   let editingId = null;
 
