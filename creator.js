@@ -5,8 +5,8 @@
 // os hooks do slot escolhido e "fecha a torneira" do resto: especial nao escolhido fica
 // com o timer em Infinity, forma gigante de outra ULT fica invisivel para o update alheio
 // e a Furia Incontrolavel so regenera se ela for a passiva escolhida.
-const BB_BASE = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom"];
-const BB_SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom" };
+const BB_BASE = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom", "thor", "loki", "capitao", "caveira", "superman", "darkseid"];
+const BB_SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom", thor: "Thor", loki: "Loki", capitao: "Capitão América", caveira: "Caveira Vermelha", superman: "Superman", darkseid: "Darkseid" };
 const BB_ABILITIES = {
   basic: {
     ferro: ["Repulsores", "Dois tiros rápidos mirados no inimigo, a cada 2s."],
@@ -15,6 +15,12 @@ const BB_ABILITIES = {
     wolverine: ["Garras", "Avanço rápido a cada 2s; o dano vem do corte no contato."],
     aranha: ["Teia", "Teia que causa dano e deixa o inimigo lento, a cada 2s."],
     venom: ["Tentáculos", "Tentáculos de longo alcance que puxam o inimigo, a cada 2s."],
+    thor: ["Arremesso do Mjolnir", "Martelo bumerangue que vai e volta acertando, a cada 2s."],
+    loki: ["Adagas Encantadas", "Duas adagas rápidas miradas no inimigo, a cada 2s."],
+    capitao: ["Arremesso do Escudo", "Escudo que ricocheteia nas paredes antes de voltar, a cada 2s."],
+    caveira: ["Pistola de Energia", "Rajada de 3 tiros rápidos em linha, a cada 2s."],
+    superman: ["Sopro Congelante", "Cone gelado que causa dano e deixa o inimigo lento, a cada 2s."],
+    darkseid: ["Raio Ômega", "Raio dos olhos que faz curva e persegue o inimigo, a cada 2s."],
   },
   special: {
     ferro: ["Feixe forte", "Carrega e dispara um raio forte em linha reta (6s)."],
@@ -23,6 +29,12 @@ const BB_ABILITIES = {
     wolverine: ["Corte em X", "Avanço veloz com um corte pesado ao encostar (6s)."],
     aranha: ["Balanço de Teia", "Balança numa teia e chuta o inimigo ao passar (6s)."],
     venom: ["Mordida", "Avanço que morde forte e recupera um pouco de vida (6s)."],
+    thor: ["Chamado do Trovão", "Raio cai do céu no inimigo depois de um aviso no chão (6s)."],
+    loki: ["Ilusão", "Cria 2 cópias falsas que distraem e atraem os tiros (7s)."],
+    capitao: ["Investida com Escudo", "Avança com o escudo na frente, bloqueia tiros e empurra (6s)."],
+    caveira: ["Granada", "Granada que explode em área e deixa cratera (6s)."],
+    superman: ["Visão de Calor", "Raio vermelho dos olhos em linha reta que queima o chão (6s)."],
+    darkseid: ["Parademônios", "Invoca 2 aliados voadores que perseguem e batem (8s)."],
   },
   ult: {
     ferro: ["Protocolo Legião", "Chama 3 armaduras aliadas que lutam ao seu lado."],
@@ -31,6 +43,12 @@ const BB_ABILITIES = {
     wolverine: ["Pulo do Carcaju", "Pula no inimigo, agarra, corta várias vezes e arremessa longe."],
     aranha: ["Teia Máxima", "Prende o inimigo num casulo e bate sem parar, com chute final."],
     venom: ["Fúria do Simbionte", "Forma gigante com tentáculos em todas as direções a cada segundo."],
+    thor: ["Odinforce", "Transformação dourada: raios em cadeia pulam de alvo em alvo por 10s."],
+    loki: ["Exército de Lokis", "5 ilusões que atacam e explodem em magia verde."],
+    capitao: ["Vingadores, Avante!", "O escudo quica 6 vezes pela arena, acertando de vários ângulos."],
+    caveira: ["Poder do Cubo Cósmico", "Aura azul por 10s: tiros viram raios cósmicos perseguidores."],
+    superman: ["UM MILHÃO", "Fica todo dourado por 10s: mais rápido, mais forte, raios girando."],
+    darkseid: ["Sanção Ômega", "Rajada gigante de raios em zigue-zague que perseguem o inimigo."],
   },
   passive: {
     ferro: ["Nanotecnologia", "Escudo rápido de 3 golpes a cada 25% de vida perdida."],
@@ -39,6 +57,12 @@ const BB_ABILITIES = {
     wolverine: ["Fúria Incontrolável", "Regenera vida sem parar e causa até +50% de dano com a vida baixa. (igual à do Hulk)"],
     aranha: ["Sentido Aranha", "20% de chance de desviar de tiros, mísseis e golpes especiais."],
     venom: ["Simbiose", "Recupera vida ao acertar no contato; sem golpe de contato, morde ao encostar."],
+    thor: ["Digno", "Todo dano que causa carrega a ULT mais rápido."],
+    loki: ["Trapaceiro", "15% de chance de desviar de um golpe sumindo em magia verde."],
+    capitao: ["Supersoldado", "Recebe 10% menos dano e, com vida baixa, ganha um empurrão de coragem."],
+    caveira: ["Hail Hydra", "Invoca 1 soldado da Hydra que atira, a cada 10s."],
+    superman: ["Puro Aço", "Resiste a empurrões e lentidão."],
+    darkseid: ["Puro Aço", "Resiste a empurrões e lentidão. (igual à do Superman)"],
   },
 };
 const BB_SIZES = { pequeno: "Pequeno", medio: "Médio", grande: "Grande" };
@@ -46,6 +70,8 @@ const BB_SIZES = { pequeno: "Pequeno", medio: "Médio", grande: "Grande" };
 const BB_DETAIL = {
   ferro: "a placa do rosto", destino: "a máscara", hulk: "o cabelo e a sobrancelha",
   wolverine: "as orelhas da máscara", aranha: "as teias do traje", venom: "os olhos e os dentes",
+  thor: "o cabelo e a barba", loki: "os chifres e a faixa dourada", capitao: "as asinhas e o A da máscara",
+  caveira: "os olhos e os dentes", superman: "o cabelo", darkseid: "o capuz e os olhos",
 };
 
 // ---------- cores ----------
@@ -149,8 +175,9 @@ function bbSanitizeDef(raw) {
 }
 
 // ---------- sprite proprio a partir dos assets de rostos (sem tocar no cache dos originais) ----------
+const BB_GOD_ULTS = ["destino", "hulk", "venom", "thor", "caveira", "superman"];
 function bbMakeSprite(def, col, sec, ang, r, god, berserk) {
-  const face = god && ["destino", "hulk", "venom"].includes(def.ult) ? def.ult : def.face;
+  const face = god && BB_GOD_ULTS.includes(def.ult) ? def.ult : def.face;
   const body = [bbTint(col, 0.07), bbShade(col, 0.74)], glowc = bbEdge(col), border = bbEdge(col);
   if (face === "ferro") {
     // secundaria pinta a placa do rosto (degrade leve em volta da cor escolhida)
@@ -170,6 +197,12 @@ function bbMakeSprite(def, col, sec, ang, r, god, berserk) {
   if (face === "venom") {
     return make_face_ball(body, border, glowc, bbVenomFace(sec, god), ang, r, god);
   }
+  if (face === "thor") return make_face_ball(god ? [[255, 225, 110], [230, 170, 40]] : body, god ? [255, 215, 80] : border, god ? [255, 205, 60] : glowc, thor_face({ sec, god }), ang, r);
+  if (face === "loki") return make_face_ball(body, border, glowc, loki_face({ col, sec }), ang, r, false, loki_horns({ sec }));
+  if (face === "capitao") return make_face_ball(body, border, glowc, capitao_face({ col, sec }), ang, r, false, capitao_wings({ sec }));
+  if (face === "caveira") return make_face_ball(body, god ? [140, 220, 255] : border, god ? [110, 205, 255] : glowc, caveira_face({ col, sec, god }), ang, r);
+  if (face === "superman") return make_face_ball(god ? [[255, 220, 130], [235, 175, 60]] : body, god ? [255, 215, 80] : border, god ? [255, 205, 60] : glowc, superman_face({ col: god ? [255, 224, 150] : col, sec, god }), ang, r);
+  if (face === "darkseid") return make_face_ball(body, border, glowc, darkseid_face({ col, sec }), ang, r);
   return make_face_ball(body, border, glowc, bbSpiderFace(col, sec), ang, r);
 }
 
@@ -198,7 +231,7 @@ function bbBuildChar(def) {
     ULT_NAME: ultSrc.ULT_NAME, ULT_COL: ultSrc.ULT_COL || COLOR, GOD_R,
     __bb: def,
     sprite(E, me, ang) {
-      const god = me.god > 0 && ["destino", "hulk", "venom"].includes(def.ult);
+      const god = me.god > 0 && BB_GOD_ULTS.includes(def.ult);
       const berserk = def.face === "wolverine" && !god && me.hp < 0.4 * me.maxhp;
       const r = god ? GOD_R : me.base_r, k = E.qa(ang), key = (god ? "g" : berserk ? "b" : "n") + "|" + r + "|" + k;
       return sprCache[key] || (sprCache[key] = bbMakeSprite(def, col, sec, dirAng(k), r, god, berserk));
@@ -207,6 +240,7 @@ function bbBuildChar(def) {
       const merged = {};
       for (const k of involved) { src(k).setup(E, me); Object.assign(merged, me.st); }
       me.st = merged;
+      for (const k of ["thor", "capitao", "caveira", "superman", "darkseid"]) me.st["bb_passive_" + k] = def.passive === k;
       if (involved.includes("destino")) E.SHOT_KINDS.spell = spellKind();
     },
     basic(E, me, ox, oy, mult) { src(def.basic).basic(E, me, ox, oy, mult); },
@@ -217,8 +251,10 @@ function bbBuildChar(def) {
       for (const k of new Set([def.special, def.ult])) { const b = src(k).busy; if (b && b(E, me)) return true; }
       return false;
     },
-    dodge(E, me, kind) { return def.passive === "aranha" ? src("aranha").dodge(E, me, kind) : false; },
+    dodge(E, me, kind) { return (def.passive === "aranha" || def.passive === "loki") ? src(def.passive).dodge(E, me, kind) : false; },
     damage_out(E, me, dmg) {
+      if (def.passive === "thor" && dmg > 0 && me.hp > 0 && !me.god && E.end_f === null) me.ult = min(100, me.ult + dmg * 0.22);
+      if (def.ult === "superman" && me.god) dmg = src("superman").damage_out(E, me, dmg);
       if (def.passive === "hulk" || def.passive === "wolverine") return src(def.passive).damage_out(E, me, dmg);
       if (def.passive === "destino" && dmg > 0 && me.hp > 0) {
         const h_ = E.heal(me, dmg * 0.2);
@@ -226,11 +262,17 @@ function bbBuildChar(def) {
       }
       return dmg;
     },
-    damage_in(E, me, dmg) { return ultSrc.damage_in ? ultSrc.damage_in(E, me, dmg) : undefined; },
+    damage_in(E, me, dmg) {
+      let fct = 1;
+      if (def.passive === "capitao") fct *= 0.9;
+      if (BB_GOD_ULTS.includes(def.ult) && ultSrc.damage_in) fct *= ultSrc.damage_in(E, me, 1);
+      return fct === 1 ? undefined : dmg * fct;
+    },
     interrupt(E, me) { const f = src(def.special).interrupt; if (f) f(E, me); },
     on_wall(E, me, imp) { if (def.ult === "hulk") src("hulk").on_wall(E, me, imp); },
     contact(E, me, foe, nx, ny, mx, my) {
       const foeHp0 = foe.hp;
+      if (def.special === "capitao" && def.basic !== "capitao" && E.f < (me.st.charge_until || 0)) { src("capitao").contact(E, me, foe, nx, ny, mx, my); return; }
       if (def.ult === "hulk") src("hulk").contact(E, me, foe, nx, ny, mx, my);
       const bc = src(def.basic).contact;
       if (bc && !(def.ult === "hulk" && def.basic === "hulk") && !(me.st.smash)) {
@@ -264,7 +306,7 @@ function bbBuildChar(def) {
           k === "hulk" ? true :
           k === "wolverine" ? (def.special === "wolverine" || def.ult === "wolverine" || def.passive === "wolverine") :
           k === "aranha" ? (def.special === "aranha" || def.ult === "aranha") :
-          k === "venom" ? (def.basic === "venom" || def.special === "venom" || def.ult === "venom") : false;
+          k === "venom" ? (def.basic === "venom" || def.special === "venom" || def.ult === "venom") : true;
         if (!run) continue;
         const st = me.st;
         if (k === "ferro") { if (def.special !== "ferro") st.next_beam = Infinity; if (def.passive !== "ferro") st.nano_lvl = 99; }
@@ -273,7 +315,13 @@ function bbBuildChar(def) {
         if (k === "wolverine" && def.special !== "wolverine") st.next_x = Infinity;
         if (k === "aranha" && def.special !== "aranha") st.next_swing = Infinity;
         if (k === "venom" && def.special !== "venom") st.next_bite = Infinity;
-        const hideGod = (k === "destino" || k === "hulk" || k === "venom") && def.ult !== k;
+        if (k === "thor" && def.special !== "thor") st.next_thunder = Infinity;
+        if (k === "loki" && def.special !== "loki") st.next_ilus = Infinity;
+        if (k === "capitao" && def.special !== "capitao") st.next_charge = Infinity;
+        if (k === "caveira" && def.special !== "caveira") st.next_gre = Infinity;
+        if (k === "superman" && def.special !== "superman") st.next_heat = Infinity;
+        if (k === "darkseid" && def.special !== "darkseid") st.next_para = Infinity;
+        const hideGod = BB_GOD_ULTS.includes(k) && def.ult !== k;
         const gateFuria = (k === "hulk" || k === "wolverine") && def.passive !== k;
         const god0 = me.god, maxhp0 = me.maxhp;
         if (hideGod) me.god = 0;
@@ -301,12 +349,18 @@ function bbBuildChar(def) {
       if (def.basic === "hulk" || def.special === "hulk") list.push("hulk");
       if (def.special === "aranha" || def.ult === "aranha") list.push("aranha");
       if (def.basic === "venom" || def.ult === "venom") list.push("venom");
+      if (def.special === "thor") list.push("thor");
+      if (def.special === "caveira") list.push("caveira");
+      if (def.basic === "superman" || def.special === "superman") list.push("superman");
       for (const k of list) src(k).draw_under(E, me, ctx, dr);
     },
     draw_top(E, me, ctx, dr) {
       if (def.passive === "ferro") src("ferro").draw_top(E, me, ctx, dr);
       if (def.passive === "destino") src("destino").draw_top(E, me, ctx, dr);
       if (def.special === "venom") src("venom").draw_top(E, me, ctx, dr);
+      if (def.basic === "thor" || def.special === "thor" || def.ult === "thor") src("thor").draw_top(E, me, ctx, dr);
+      if (def.basic === "capitao" || def.special === "capitao" || def.ult === "capitao") src("capitao").draw_top(E, me, ctx, dr);
+      if (def.special === "caveira") src("caveira").draw_top(E, me, ctx, dr);
     },
     aura(E, me, ctx, dr, bx, by) { if (ultSrc.aura) ultSrc.aura(E, me, ctx, dr, bx, by); },
     overlay(E, me, ctx, dr, bx, by) {

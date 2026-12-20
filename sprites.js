@@ -68,7 +68,7 @@ function sprCanvas(n) {
   cv.lw = n; return [cv, ctx];
 }
 // ---------- bolinha com rosto ----------
-function make_face_ball(body, border, glowc, face_fn, ang, r = R, spikes = false) {
+function make_face_ball(body, border, glowc, face_fn, ang, r = R, spikes = false, behind_fn = null) {
   const n = (r + G) * 2, c = n / 2; const [cv, ctx] = sprCanvas(n); const d = new Dr(ctx);
   if (spikes) {
     const rs = new Rng(5);
@@ -79,6 +79,7 @@ function make_face_ball(body, border, glowc, face_fn, ang, r = R, spikes = false
   }
   glow(ctx, x => { circlePath(x, c, c, r + 8); x.fill(); }, 6, [...glowc, 110]);
   glow(ctx, x => { x.beginPath(); x.ellipse(c + 4, c + 8, r, r + 2, 0, 0, TAU); x.fill(); }, 6, [0, 0, 0, 170]);
+  if (behind_fn) { const q0 = r / 60, P0 = (x, y) => [c + x * q0 + cos(ang) * 8 * (r / R), c + y * q0 + sin(ang) * 8 * (r / R)]; behind_fn(d, P0, q0); }
   sphere(ctx, c, c, r, body[0], body[1]);
   const q = r / 60, ox = cos(ang) * 8 * (r / R), oy = sin(ang) * 8 * (r / R);
   const P = (x, y) => [c + x * q + ox, c + y * q + oy];
@@ -149,4 +150,178 @@ function make_bot(ang, r = 30) {
   glow(ctx, x => { x.beginPath(); x.ellipse(ex, c - 1, 7, 5, 0, 0, TAU); x.fill(); }, 2, [255, 60, 60]);
   d.ellipse([ex - 4, c - 4, ex + 4, c + 2], [255, 200, 200]);
   return cv;
+}
+
+// ---------- rostos dos personagens da Ultronica (Thor, Loki, Capitao, Caveira, Superman, Darkseid) ----------
+// col = cor principal (corpo), sec = cor secundaria (detalhe); sem sec, vale a cor aprovada.
+const SKIN_ = [242, 195, 160], SKIN_D_ = [214, 160, 120];
+function thor_face(o = {}) {
+  const hair = o.sec || [245, 200, 70], hair_d = o.sec ? cmul(o.sec, 0.78) : [214, 160, 40];
+  const eye = o.god ? [255, 230, 90] : [70, 160, 255];
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    // cabelo dos lados + topo
+    d.chord(b(-64, -78, 64, 30), 180, 360, hair);
+    for (const sx of [-1, 1]) d.polygon([P(sx * 64, -30), P(sx * 44, -34), P(sx * 46, 34), P(sx * 62, 44)], hair);
+    d.polygon([P(-46, -52), P(46, -52), P(40, -34), P(-40, -34)], hair_d);
+    // rosto
+    d.ellipse(b(-42, -46, 42, 44), SKIN_);
+    // barba
+    d.chord(b(-42, -6, 42, 62), 0, 180, hair);
+    d.polygon([P(-42, 8), P(42, 8), P(34, 34), P(-34, 34)], hair);
+    d.ellipse(b(-20, 8, 20, 34), SKIN_);
+    // sobrancelhas bravas + olhos
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 34, -26), P(sx * 6, -16), P(sx * 6, -10), P(sx * 34, -18)], hair_d);
+      d.ellipse(b(sx * 20 - 5, -12, sx * 20 + 5, -2), eye);
+      d.ellipse(b(sx * 20 - 2, -10, sx * 20 + 2, -4), o.god ? [255, 250, 200] : [20, 40, 80]);
+    }
+    d.line([P(0, -4), P(-3, 8), P(3, 10)], SKIN_D_, Lq(q, 3));
+    d.line([P(-11, 24), P(11, 24)], [140, 80, 60], Lq(q, 4));
+    if (o.god) for (const pts of [[P(-56, -40), P(-44, -22), P(-52, -4)], [P(56, -34), P(44, -16), P(52, 2)], [P(-30, 44), P(-18, 56), P(-26, 66)]]) {
+      d.line(pts, [255, 210, 60], Lq(q, 4)); d.line(pts, [255, 250, 210], Lq(q, 1.5));
+    }
+  };
+}
+function loki_horns(o = {}) {
+  const horn = o.sec || [245, 190, 50], horn_d = o.sec ? cmul(o.sec, 0.75) : [200, 145, 25];
+  return (d, P, q) => {
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 26, -46), P(sx * 52, -108), P(sx * 60, -112), P(sx * 46, -40)], horn, horn_d, 1);
+      d.polygon([P(sx * 34, -52), P(sx * 52, -100), P(sx * 46, -46)], horn_d);
+    }
+  };
+}
+function loki_face(o = {}) {
+  const hood = o.col || [30, 130, 70], hood_d = cmul(hood, 0.7);
+  const gold = o.sec || [245, 190, 50];
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    d.chord(b(-64, -80, 64, 36), 180, 360, hood);
+    for (const sx of [-1, 1]) d.polygon([P(sx * 64, -24), P(sx * 44, -28), P(sx * 46, 40), P(sx * 60, 48)], hood);
+    d.ellipse(b(-43, -44, 43, 48), SKIN_);
+    // faixa dourada da testa (entre os chifres)
+    d.polygon([P(-43, -44), P(43, -44), P(38, -28), P(-38, -28)], gold);
+    d.polygon([P(-10, -44), P(10, -44), P(0, -24)], cmul(gold, 0.85));
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 34, -20), P(sx * 6, -11), P(sx * 6, -5), P(sx * 34, -12)], [30, 30, 36]);
+      d.ellipse(b(sx * 20 - 5, -8, sx * 20 + 5, 2), [60, 230, 110]);
+      d.ellipse(b(sx * 20 - 2, -6, sx * 20 + 2, 0), [10, 60, 30]);
+    }
+    d.line([P(0, 2), P(-3, 14), P(3, 16)], SKIN_D_, Lq(q, 3));
+    // sorrisinho de lado (trapaceiro)
+    d.arc(b(-16, 12, 22, 40), 15, 150, [140, 70, 55], Lq(q, 4));
+    d.line([P(-44, 30), P(-34, 40)], hood_d, Lq(q, 3)); d.line([P(44, 30), P(34, 40)], hood_d, Lq(q, 3));
+  };
+}
+function capitao_wings(o = {}) {
+  const wing = o.sec || [250, 250, 255], wing_d = o.sec ? cmul(o.sec, 0.8) : [200, 205, 220];
+  return (d, P, q) => {
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 48, -34), P(sx * 78, -52), P(sx * 82, -40), P(sx * 58, -26), P(sx * 80, -28), P(sx * 76, -16), P(sx * 50, -18)], wing, wing_d, 1);
+    }
+  };
+}
+function capitao_face(o = {}) {
+  const mask = o.col || [40, 90, 200], mask_d = cmul(mask, 0.72);
+  const det = o.sec || [250, 250, 255];
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    d.ellipse(b(-46, -52, 46, 52), SKIN_);
+    // mascara azul cobrindo o topo
+    d.chord(b(-64, -84, 64, 8), 180, 360, mask);
+    d.rect(b(-64, -16, 64, -6), mask);
+    for (const sx of [-1, 1]) d.polygon([P(sx * 64, -16), P(sx * 44, -10), P(sx * 46, 26), P(sx * 60, 30)], mask);
+    // A na testa
+    d.polygon([P(-13, -30), P(0, -56), P(13, -30), P(6, -30), P(0, -44), P(-6, -30)], det);
+    d.rect(b(-7, -38, 7, -34), det);
+    // olhos na mascara
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 8, -14), P(sx * 32, -18), P(sx * 34, -4), P(sx * 10, -2)], [250, 252, 255]);
+      d.ellipse(b(sx * 21 - 4, -14, sx * 21 + 4, -5), [40, 90, 200]);
+    }
+    d.line([P(0, 0), P(-3, 14), P(3, 16)], SKIN_D_, Lq(q, 3));
+    d.line([P(-12, 30), P(12, 30)], [140, 80, 60], Lq(q, 4));
+    d.line([P(-30, 44), P(30, 44)], SKIN_D_, Lq(q, 3));
+    // faixa do queixo da mascara
+    d.arc(b(-46, 6, 46, 66), 20, 160, mask_d, Lq(q, 5));
+  };
+}
+function caveira_face(o = {}) {
+  const det = o.sec || [250, 250, 255];
+  const dark = o.col ? cmul(o.col, 0.32) : [70, 8, 12];
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    // orbitas fundas com olhos brilhando
+    for (const sx of [-1, 1]) {
+      d.ellipse(b(sx * 22 - 15, -30, sx * 22 + 15, 2), dark);
+      d.ellipse(b(sx * 22 - 6, -20, sx * 22 + 6, -8), det);
+      d.ellipse(b(sx * 22 - 2.5, -17, sx * 22 + 2.5, -11), o.sec ? cmul(o.sec, 0.55) : [200, 30, 40]);
+      // macas do rosto
+      d.line([P(sx * 40, 2), P(sx * 30, 18)], dark, Lq(q, 4));
+      d.line([P(sx * 48, -38), P(sx * 38, -24)], dark, Lq(q, 3));
+    }
+    // nariz triangular
+    d.polygon([P(0, -6), P(-8, 14), P(8, 14)], dark);
+    // dentes: fileira de retangulos com riscos
+    d.rrect(b(-30, 24, 30, 50), Lq(q, 8), det);
+    for (let i = -2; i <= 2; i++) d.line([P(i * 11, 26), P(i * 11, 48)], dark, Lq(q, 3));
+    d.line([P(-30, 37), P(30, 37)], dark, Lq(q, 3));
+    // rachadura na testa
+    d.line([P(-26, -52), P(-18, -40), P(-24, -30)], dark, Lq(q, 3));
+    if (o.god) for (const pts of [[P(-54, -20), P(-44, -4), P(-52, 12)], [P(54, -26), P(44, -10), P(52, 6)]]) {
+      d.line(pts, [120, 210, 255], Lq(q, 4)); d.line(pts, [230, 250, 255], Lq(q, 1.5));
+    }
+  };
+}
+function superman_face(o = {}) {
+  const skin = o.col || SKIN_, skin_d = cmul(skin, 0.85);
+  const hair = o.god ? [255, 205, 70] : (o.sec || [22, 24, 32]);
+  const eye = o.god ? [255, 240, 160] : [60, 140, 255];
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    d.ellipse(b(-46, -50, 46, 54), skin);
+    // queixo quadrado
+    d.polygon([P(-34, 26), P(34, 26), P(28, 50), P(-28, 50)], skin);
+    d.line([P(-28, 50), P(28, 50)], skin_d, Lq(q, 3));
+    // cabelo preto com cachinho na testa
+    d.chord(b(-64, -86, 64, -2), 180, 360, hair);
+    d.polygon([P(-46, -40), P(-30, -30), P(-12, -38), P(0, -30), P(14, -38), P(32, -30), P(46, -40), P(46, -56), P(-46, -56)], hair);
+    d.arc(b(-8, -44, 10, -26), 300, 160, hair, Lq(q, 5));
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 34, -22), P(sx * 6, -15), P(sx * 6, -9), P(sx * 34, -14)], hair);
+      d.ellipse(b(sx * 20 - 5, -10, sx * 20 + 5, 0), eye);
+      d.ellipse(b(sx * 20 - 2, -8, sx * 20 + 2, -2), o.god ? [255, 255, 230] : [15, 40, 90]);
+    }
+    d.line([P(0, 2), P(-3, 16), P(4, 18)], skin_d, Lq(q, 3));
+    d.arc(b(-16, 14, 18, 42), 20, 145, [150, 85, 65], Lq(q, 4));
+  };
+}
+function darkseid_face(o = {}) {
+  const stone = o.col || [128, 132, 140], stone_d = cmul(stone, 0.68), stone_dd = cmul(stone, 0.5);
+  const hood = o.sec || [32, 42, 86];
+  const eye = o.sec || [255, 50, 45];
+  return (d, P, q) => {
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    // capuz azul-escuro dos lados
+    for (const sx of [-1, 1]) d.polygon([P(sx * 66, -60), P(sx * 42, -52), P(sx * 44, 56), P(sx * 64, 62)], hood);
+    d.chord(b(-66, -88, 66, -18), 180, 360, hood);
+    // rosto de pedra
+    d.rrect(b(-44, -54, 44, 56), Lq(q, 10), stone);
+    // rugas da testa
+    for (let i = 0; i < 3; i++) d.line([P(-20, -44 + i * 7), P(20, -44 + i * 7)], stone_dd, Lq(q, 3));
+    // sobrancelha pesada + olhos vermelhos
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 38, -24), P(sx * 6, -14), P(sx * 6, -6), P(sx * 38, -12)], stone_dd);
+      d.ellipse(b(sx * 21 - 6, -10, sx * 21 + 6, 0), eye);
+      d.line([P(sx * 36, 16), P(sx * 26, 34)], stone_d, Lq(q, 4));
+    }
+    // nariz largo de pedra
+    d.polygon([P(-7, -4), P(7, -4), P(11, 18), P(-11, 18)], stone_d);
+    d.line([P(-16, 36), P(16, 36)], stone_dd, Lq(q, 5));
+    d.line([P(-24, 48), P(24, 48)], stone_d, Lq(q, 3));
+    // rachaduras
+    d.line([P(-40, -30), P(-32, -16), P(-38, -2)], stone_dd, Lq(q, 2.5));
+    d.line([P(40, 4), P(33, 18), P(39, 30)], stone_dd, Lq(q, 2.5));
+  };
 }

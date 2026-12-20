@@ -1,7 +1,7 @@
 // ===== tela: escolha dos lutadores, equilibrio, e a luta tocando ao vivo =====
 {
-  const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom"];
-  const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom" };
+  const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom", "thor", "loki", "capitao", "caveira", "superman", "darkseid"];
+  const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom", thor: "Thor", loki: "Loki", capitao: "Capitão América", caveira: "Caveira Vermelha", superman: "Superman", darkseid: "Darkseid" };
   const order = () => BASE_ORDER.concat(typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
   const nameOf = k => (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
