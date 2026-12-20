@@ -42,6 +42,11 @@ const BB_ABILITIES = {
   },
 };
 const BB_SIZES = { pequeno: "Pequeno", medio: "Médio", grande: "Grande" };
+// o que a cor secundaria pinta em cada rosto
+const BB_DETAIL = {
+  ferro: "a placa do rosto", destino: "a máscara", hulk: "o cabelo e a sobrancelha",
+  wolverine: "as orelhas da máscara", aranha: "as teias do traje", venom: "os olhos e os dentes",
+};
 
 // ---------- cores ----------
 const bbHexRgb = h => { const n = parseInt(String(h).replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -59,17 +64,58 @@ function bbEdge(c) { const l = bbLum(c); return l < 42 ? bbTint(c, 0.32) : l > 2
 function bbDetail(c) { return bbLum(c) < 80 ? bbTint(c, 0.42) : bbShade(c, 0.42); }
 // rosto do Aranha desenhado ja na cor escolhida (o spider_face original e
 // vermelho/azul fixo e cobre quase toda a bolinha)
-function bbSpiderFace(col) {
+function bbSpiderFace(col, sec) {
   return (d, P, q) => {
     d.rect([...P(-80, 30), ...P(80, 90)], bbShade(col, 0.82));
     d.ellipse([...P(-62, -70), ...P(62, 56)], col);
-    sp_webs(d, P, q, bbDetail(col));
+    sp_webs(d, P, q, sec || bbDetail(col));
     for (const sx of [-1, 1]) sp_lens(d, P, q, sx);
+  };
+}
+// Hulk com cabelo/sobrancelha na cor secundaria (sem ela, o cabelo original);
+// o resto e o hulk_face aprovado
+function bbHulkFace(sec, god) {
+  return (d, P, q) => {
+    const hair = sec || [22, 24, 26], brow = sec ? bbShade(sec, 0.82) : (god ? [30, 80, 30] : [40, 95, 35]);
+    const skin_d = god ? [30, 80, 30] : [40, 95, 35];
+    const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
+    d.chord(b(-62, -92, 62, -6), 180, 360, hair);
+    d.polygon([P(-60, -40), P(-46, -28), P(-30, -44), P(-14, -30), P(0, -46), P(14, -30), P(30, -44), P(46, -28), P(60, -40), P(60, -56), P(-60, -56)], hair);
+    d.polygon([P(-40, -22), P(-6, -12), P(-6, -6), P(-40, -14)], brow); d.polygon([P(40, -22), P(6, -12), P(6, -6), P(40, -14)], brow);
+    const eye = god ? [170, 255, 120] : [255, 255, 255];
+    for (const sx of [-1, 1]) {
+      d.polygon([P(sx * 34, -14), P(sx * 8, -6), P(sx * 8, 0), P(sx * 32, -4)], [15, 30, 15]);
+      const a = P(sx * 20 - 4.5, -9), c = P(sx * 20 + 4.5, -1); d.ellipse([min(a[0], c[0]), a[1], max(a[0], c[0]), c[1]], eye);
+    }
+    d.rrect(b(-26, 12, 26, 40), Lq(q, 8), [30, 14, 14]);
+    d.rect(b(-22, 14, 22, 21), [240, 238, 225]); d.rect(b(-18, 33, 18, 38), [240, 238, 225]);
+    d.line([P(-44, 8), P(-30, 16)], skin_d, Lq(q, 3)); d.line([P(44, 8), P(30, 16)], skin_d, Lq(q, 3));
+    if (god) for (const pts of [[P(-58, 10), P(-46, 22), P(-50, 40), P(-38, 52)], [P(58, 0), P(48, 18), P(54, 34)], [P(-10, 48), P(0, 58), P(12, 50)], [P(30, -30), P(44, -20)]]) {
+      d.line(pts, [40, 255, 60], Lq(q, 4)); d.line(pts, [220, 255, 200], Lq(q, 1.5));
+    }
+  };
+}
+// Venom com olhos/dentes na cor secundaria (sem ela, o branco original);
+// boca e lingua ficam como no venom_face aprovado
+function bbVenomFace(sec, god) {
+  return (d, P, q) => {
+    const det = sec || WH_, detEdge = sec ? bbEdge(sec) : [160, 160, 175];
+    d.arc([...P(-50, -56), ...P(50, 40)], 200, 260, sec ? bbShade(sec, 0.7) : [90, 100, 140], Lq(q, 4));
+    for (const sx of [-1, 1]) d.polygon([P(sx * 6, -6), P(sx * 20, -28), P(sx * 40, -46), P(sx * 56, -50), P(sx * 50, -30), P(sx * 40, -10), P(sx * 24, 2)], det, detEdge, 1);
+    const y0 = 10, y1 = 46, w = 46, n = 9;
+    d.chord([...P(-w, y0 - 30), ...P(w, y1)], 0, 180, [110, 15, 40]);
+    for (let i = 0; i < n; i++) { const x0 = -w * 0.92 + i * (2 * w * 0.92) / n, x1 = x0 + (2 * w * 0.92) / n; d.polygon([P(x0, y0 - 2), P(x1, y0 - 2), P((x0 + x1) / 2, y0 + 12)], det); }
+    for (let i = 0; i < n - 2; i++) { const x0 = -w * 0.75 + i * (2 * w * 0.75) / (n - 2), x1 = x0 + (2 * w * 0.75) / (n - 2); d.polygon([P(x0, y1 - 6), P(x1, y1 - 6), P((x0 + x1) / 2, y1 - 16)], det); }
+    const y = 30; d.polygon([P(-6, y), P(8, y), P(14, y + 20), P(6, y + 34), P(-2, y + 30), P(0, y + 16)], [200, 40, 90]);
+    if (god) for (const [x, l] of [[-30, 16], [-8, 22], [16, 14], [34, 18]]) {
+      const drip = sec ? bbTint(sec, 0.35) : [200, 235, 215];
+      d.line([P(x, 40), P(x + 1, 40 + l)], drip, Lq(q, 3)); d.ellipse([...P(x - 3, 38 + l), ...P(x + 4, 44 + l)], drip);
+    }
   };
 }
 // mascara do Wolverine tambem na cor escolhida (a original e amarela fixa e
 // cobre metade da bolinha); queixo de pele e olhos brancos ficam
-function bbWolvFace(col, berserk) {
+function bbWolvFace(col, sec, berserk) {
   return (d, P, q) => {
     const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
     d.chord(b(-46, -40, 46, 64), 0, 180, [236, 190, 150]);
@@ -77,7 +123,7 @@ function bbWolvFace(col, berserk) {
     for (const sx of [-1, 1]) d.polygon([P(sx * 46, 6), P(sx * 30, 10), P(sx * 26, 36), P(sx * 38, 44), P(sx * 48, 26)], [60, 50, 46]);
     d.chord(b(-60, -76, 60, 40), 180, 360, col); d.rect(b(-60, -18, 60, 10), col);
     for (const sx of [-1, 1]) {
-      d.polygon([P(sx * 4, -2), P(sx * 22, -14), P(sx * 44, -60), P(sx * 58, -70), P(sx * 50, -30), P(sx * 40, 4), P(sx * 14, 8)], bbDetail(col));
+      d.polygon([P(sx * 4, -2), P(sx * 22, -14), P(sx * 44, -60), P(sx * 58, -70), P(sx * 50, -30), P(sx * 40, 4), P(sx * 14, 8)], sec || bbDetail(col));
       d.polygon([P(sx * 8, -2), P(sx * 30, -12), P(sx * 34, -4), P(sx * 12, 4)], berserk ? [255, 70, 60] : [250, 252, 255]);
     }
     d.line([P(-12, 30), P(0, 26), P(12, 30)], [120, 60, 50], Lq(q, 3.5));
@@ -89,41 +135,47 @@ function bbSanitizeDef(raw) {
   if (!raw || typeof raw !== "object") return null;
   const pick = (v, dflt) => BB_BASE.includes(v) ? v : dflt;
   const color = /^#[0-9a-fA-F]{6}$/.test(raw.color || "") ? raw.color.toLowerCase() : "#7c4dff";
+  // cor secundaria: personagens salvos antes dela nao tem o campo -> null =
+  // detalhe automatico (o contraste/cor original de antes)
+  const color2 = /^#[0-9a-fA-F]{6}$/.test(raw.color2 || "") ? raw.color2.toLowerCase() : null;
   return {
     id: String(raw.id || ("c" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36))).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "c1",
     name: String(raw.name || "Bolinha Nova").trim().slice(0, 20) || "Bolinha Nova",
     size: BB_SIZES[raw.size] ? raw.size : "medio",
-    color,
+    color, color2,
     face: pick(raw.face, "aranha"), basic: pick(raw.basic, "ferro"), special: pick(raw.special, "hulk"),
     ult: pick(raw.ult, "wolverine"), passive: pick(raw.passive, "aranha"),
   };
 }
 
 // ---------- sprite proprio a partir dos assets de rostos (sem tocar no cache dos originais) ----------
-function bbMakeSprite(def, col, ang, r, god, berserk) {
+function bbMakeSprite(def, col, sec, ang, r, god, berserk) {
   const face = god && ["destino", "hulk", "venom"].includes(def.ult) ? def.ult : def.face;
   const body = [bbTint(col, 0.07), bbShade(col, 0.74)], glowc = bbEdge(col), border = bbEdge(col);
   if (face === "ferro") {
-    return make_ball(true, ang, r, { body, plate: [bbTint(col, 0.22), bbTint(col, 0.04)], eye: [150, 240, 255], border, glow: glowc });
+    // secundaria pinta a placa do rosto (degrade leve em volta da cor escolhida)
+    const plate = sec ? [bbTint(sec, 0.1), bbShade(sec, 0.8)] : [bbTint(col, 0.22), bbTint(col, 0.04)];
+    return make_ball(true, ang, r, { body, plate, eye: [150, 240, 255], border, glow: glowc });
   }
   if (face === "destino") {
-    const mask = [cmix(col, [232, 236, 242], 0.22), cmix(col, [125, 131, 141], 0.3)];
+    // secundaria pinta a mascara; sem ela, o metal tingido de antes
+    const mask = sec ? [bbTint(sec, 0.1), bbShade(sec, 0.8)] : [cmix(col, [232, 236, 242], 0.22), cmix(col, [125, 131, 141], 0.3)];
     const sty = god
       ? { god: true, crown: "ring", body: [bbTint(col, 0.28), bbShade(col, 0.85)], mask, eye: bbTint(col, 0.35), border: [255, 210, 80], glow: glowc }
       : { body, mask, eye: bbTint(col, 0.35), border, glow: glowc };
     return make_ball(false, ang, r, sty);
   }
-  if (face === "hulk") return make_face_ball(body, god ? bbTint(col, 0.3) : border, glowc, (d, P, q) => hulk_face(d, P, q, god), ang, r);
-  if (face === "wolverine") return make_face_ball(body, border, berserk ? [255, 70, 50] : glowc, bbWolvFace(col, berserk), ang, r);
+  if (face === "hulk") return make_face_ball(body, god ? bbTint(col, 0.3) : border, glowc, bbHulkFace(sec, god), ang, r);
+  if (face === "wolverine") return make_face_ball(body, border, berserk ? [255, 70, 50] : glowc, bbWolvFace(col, sec, berserk), ang, r);
   if (face === "venom") {
-    return make_face_ball(body, border, glowc, (d, P, q) => venom_face(d, P, q, god), ang, r, god);
+    return make_face_ball(body, border, glowc, bbVenomFace(sec, god), ang, r, god);
   }
-  return make_face_ball(body, border, glowc, bbSpiderFace(col), ang, r);
+  return make_face_ball(body, border, glowc, bbSpiderFace(col, sec), ang, r);
 }
 
 // ---------- monta o personagem jogavel ----------
 function bbBuildChar(def) {
-  const col = bbHexRgb(def.color), COLOR = bbBright(col);
+  const col = bbHexRgb(def.color), sec = def.color2 ? bbHexRgb(def.color2) : null, COLOR = bbBright(col);
   const src = k => CHARS[k];
   const ultSrc = src(def.ult);
   const GOD_R = ultSrc.GOD_R || SIZES[def.size] + 26;
@@ -149,7 +201,7 @@ function bbBuildChar(def) {
       const god = me.god > 0 && ["destino", "hulk", "venom"].includes(def.ult);
       const berserk = def.face === "wolverine" && !god && me.hp < 0.4 * me.maxhp;
       const r = god ? GOD_R : me.base_r, k = E.qa(ang), key = (god ? "g" : berserk ? "b" : "n") + "|" + r + "|" + k;
-      return sprCache[key] || (sprCache[key] = bbMakeSprite(def, col, dirAng(k), r, god, berserk));
+      return sprCache[key] || (sprCache[key] = bbMakeSprite(def, col, sec, dirAng(k), r, god, berserk));
     },
     setup(E, me) {
       const merged = {};
@@ -319,6 +371,9 @@ if (typeof document !== "undefined" && document.getElementById("creator")) {
       `<button class="btn cr-seg" type="button" data-size="${k}" aria-pressed="false">${BB_SIZES[k]}</button>`).join("");
     $("cr-palette").innerHTML = PALETTE.map(c =>
       `<button class="cr-swatch" type="button" data-color="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join("");
+    $("cr-palette2").innerHTML = PALETTE.map(c =>
+      `<button class="cr-swatch" type="button" data-color2="${c}" style="background:${c}" aria-label="Cor secundária ${c}"></button>`).join("") +
+      `<button class="btn cr-seg" type="button" data-color2="" aria-pressed="false">Automática</button>`;
     for (const slot of ["basic", "special", "ult", "passive"]) {
       $("cr-" + slot).innerHTML = BB_BASE.map(k => {
         const [nm] = BB_ABILITIES[slot][k];
@@ -358,6 +413,13 @@ if (typeof document !== "undefined" && document.getElementById("creator")) {
     for (const b of $("cr-size").children) b.setAttribute("aria-pressed", String(b.dataset.size === draft.size));
     for (const b of $("cr-palette").children) b.classList.toggle("on", b.dataset.color === draft.color);
     $("cr-color").value = draft.color;
+    for (const b of $("cr-palette2").children) {
+      if (b.dataset.color2) b.classList.toggle("on", b.dataset.color2 === draft.color2);
+      else b.setAttribute("aria-pressed", String(!draft.color2));
+    }
+    if (draft.color2) $("cr-color2").value = draft.color2;
+    $("cr-color2-desc").textContent = `No rosto do ${BB_SHORT[draft.face]}, a cor secundária pinta ${BB_DETAIL[draft.face]}.` +
+      (draft.color2 ? "" : " Agora está automática (contraste com a cor principal).");
     for (const slot of ["basic", "special", "ult", "passive"]) {
       $("cr-" + slot).value = draft[slot];
       const [nm, desc] = BB_ABILITIES[slot][draft[slot]];
@@ -404,12 +466,15 @@ if (typeof document !== "undefined" && document.getElementById("creator")) {
   $("cr-size").addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (b) { draft.size = b.dataset.size; refreshDraft(); } });
   $("cr-palette").addEventListener("click", e => { const b = e.target.closest("[data-color]"); if (b) { draft.color = b.dataset.color; refreshDraft(); } });
   $("cr-color").addEventListener("input", () => { draft.color = $("cr-color").value; refreshDraft(); });
+  $("cr-palette2").addEventListener("click", e => { const b = e.target.closest("[data-color2]"); if (b) { draft.color2 = b.dataset.color2 || null; refreshDraft(); } });
+  $("cr-color2").addEventListener("input", () => { draft.color2 = $("cr-color2").value; refreshDraft(); });
   for (const slot of ["basic", "special", "ult", "passive"])
     $("cr-" + slot).addEventListener("change", () => { draft[slot] = $("cr-" + slot).value; refreshDraft(); });
   $("cr-random").addEventListener("click", () => {
     const pick = () => BB_BASE[Math.floor(Math.random() * BB_BASE.length)];
     draft = bbSanitizeDef({ ...draft, id: editingId || undefined, face: pick(), basic: pick(), special: pick(), ult: pick(), passive: pick(),
-      size: Object.keys(BB_SIZES)[Math.floor(Math.random() * 3)], color: PALETTE[Math.floor(Math.random() * PALETTE.length)] });
+      size: Object.keys(BB_SIZES)[Math.floor(Math.random() * 3)], color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
+      color2: PALETTE[Math.floor(Math.random() * PALETTE.length)] });
     refreshDraft();
   });
   $("cr-save").addEventListener("click", () => {

@@ -66,7 +66,7 @@ details#creator summary span{color:var(--acc)}
 .cr-palette{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cr-swatch{width:40px;height:40px;border-radius:12px;border:3px solid transparent;padding:0}
 .cr-swatch.on{border-color:#fff}
-#cr-color{width:52px;height:44px;border:1px solid var(--line);border-radius:12px;background:#0f1119;padding:4px}
+#cr-color,#cr-color2{width:52px;height:44px;border:1px solid var(--line);border-radius:12px;background:#0f1119;padding:4px}
 .cr-select{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#0f1119;padding:0 12px;font-weight:600}
 .cr-desc{color:var(--dim);font-size:13px;margin:6px 0 0}
 .cr-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
@@ -118,6 +118,10 @@ details#creator summary span{color:var(--acc)}
     <p class="cr-label">Cor principal</p>
     <div class="cr-palette" id="cr-palette"></div>
     <div class="row" style="margin-top:10px"><label for="cr-color">Outra cor:</label><input type="color" id="cr-color" value="#7c4dff"></div>
+    <p class="cr-label">Cor secundária (detalhes)</p>
+    <div class="cr-palette" id="cr-palette2"></div>
+    <div class="row" style="margin-top:10px"><label for="cr-color2">Outra cor:</label><input type="color" id="cr-color2" value="#ffcd28"></div>
+    <p class="cr-desc" id="cr-color2-desc"></p>
     <p class="cr-label"><label for="cr-basic">Ataque normal (2s)</label></p>
     <select class="cr-select" id="cr-basic"></select><p class="cr-desc" id="cr-basic-desc"></p>
     <p class="cr-label"><label for="cr-special">Especial</label></p>
@@ -126,7 +130,7 @@ details#creator summary span{color:var(--acc)}
     <select class="cr-select" id="cr-ult"></select><p class="cr-desc" id="cr-ult-desc"></p>
     <p class="cr-label"><label for="cr-passive">Passiva</label></p>
     <select class="cr-select" id="cr-passive"></select><p class="cr-desc" id="cr-passive-desc"></p>
-    <p class="note">Detalhe honesto: as curinhas dos golpes do Venom (tentáculos e mordida) acompanham os golpes dele mesmo se a passiva for outra; e o cabelo do Hulk mantém a cor original, como no elenco.</p>
+    <p class="note">Detalhe honesto: as curinhas dos golpes do Venom (tentáculos e mordida) acompanham os golpes dele mesmo se a passiva for outra;</p>
     <p class="cr-label"><label for="cr-opp">Adversário do teste</label></p>
     <select class="cr-select" id="cr-opp"></select>
     <div class="cr-actions">
@@ -157,13 +161,13 @@ details#creator summary span{color:var(--acc)}
     <button class="btn" id="mute" type="button" aria-pressed="false">Som</button>
   </div>
 </section>
-<script src="core.js?v=4"></script>
-<script src="sprites.js?v=4"></script>
-<script src="engine.js?v=4"></script>
-<script src="draw.js?v=4"></script>
-<script src="chars.js?v=4"></script>
-<script src="audio.js?v=4"></script>
-<script src="creator.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="core.js?v=5"></script>
+<script src="sprites.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="draw.js?v=5"></script>
+<script src="chars.js?v=5"></script>
+<script src="audio.js?v=5"></script>
+<script src="creator.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
