@@ -1,0 +1,452 @@
+// ===== criador de personagens: mistura rosto, tamanho, cor e habilidades do elenco =====
+// O personagem criado reaproveita as implementacoes de chars.js. Cada fonte guarda seu
+// estado em me.st com nomes de campo proprios (beam, smash, carc, combo, bite...), entao
+// os estados das fontes envolvidas sao mesclados num objeto so. O adaptador chama apenas
+// os hooks do slot escolhido e "fecha a torneira" do resto: especial nao escolhido fica
+// com o timer em Infinity, forma gigante de outra ULT fica invisivel para o update alheio
+// e a Furia Incontrolavel so regenera se ela for a passiva escolhida.
+const BB_BASE = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom"];
+const BB_SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom" };
+const BB_ABILITIES = {
+  basic: {
+    ferro: ["Repulsores", "Dois tiros rápidos mirados no inimigo, a cada 2s."],
+    destino: ["Orbes mágicos", "Três orbes que perseguem o inimigo, a cada 2s."],
+    hulk: ["Tapão Sísmico", "Onda de choque em cone que empurra, a cada 2s. Mais o soco no contato."],
+    wolverine: ["Garras", "Avanço rápido a cada 2s; o dano vem do corte no contato."],
+    aranha: ["Teia", "Teia que causa dano e deixa o inimigo lento, a cada 2s."],
+    venom: ["Tentáculos", "Tentáculos de longo alcance que puxam o inimigo, a cada 2s."],
+  },
+  special: {
+    ferro: ["Feixe forte", "Carrega e dispara um raio forte em linha reta (6s)."],
+    destino: ["Destinobôs", "Invoca 2 robôs que atiram e explodem no contato (7s)."],
+    hulk: ["Pisão Sísmico", "Onda circular no chão que danifica e empurra quem estiver perto (6s)."],
+    wolverine: ["Corte em X", "Avanço veloz com um corte pesado ao encostar (6s)."],
+    aranha: ["Balanço de Teia", "Balança numa teia e chuta o inimigo ao passar (6s)."],
+    venom: ["Mordida", "Avanço que morde forte e recupera um pouco de vida (6s)."],
+  },
+  ult: {
+    ferro: ["Protocolo Legião", "Chama 3 armaduras aliadas que lutam ao seu lado."],
+    destino: ["Deus Imperador", "Forma gigante: recupera vida, resiste a dano, atira mais orbes e chama robôs."],
+    hulk: ["Quebra-Mundos", "Forma gigante que agarra o inimigo e bate ele no chão várias vezes."],
+    wolverine: ["Pulo do Carcaju", "Pula no inimigo, agarra, corta várias vezes e arremessa longe."],
+    aranha: ["Teia Máxima", "Prende o inimigo num casulo e bate sem parar, com chute final."],
+    venom: ["Fúria do Simbionte", "Forma gigante com tentáculos em todas as direções a cada segundo."],
+  },
+  passive: {
+    ferro: ["Nanotecnologia", "Escudo rápido de 3 golpes a cada 25% de vida perdida."],
+    destino: ["Mestre das Artes Místicas", "Rouba 20% de todo o dano que causa, virando vida."],
+    hulk: ["Fúria Incontrolável", "Regenera vida sem parar e causa até +50% de dano com a vida baixa."],
+    wolverine: ["Fúria Incontrolável", "Regenera vida sem parar e causa até +50% de dano com a vida baixa. (igual à do Hulk)"],
+    aranha: ["Sentido Aranha", "20% de chance de desviar de tiros, mísseis e golpes especiais."],
+    venom: ["Simbiose", "Recupera vida ao acertar no contato; sem golpe de contato, morde ao encostar."],
+  },
+};
+const BB_SIZES = { pequeno: "Pequeno", medio: "Médio", grande: "Grande" };
+
+// ---------- cores ----------
+const bbHexRgb = h => { const n = parseInt(String(h).replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const bbRgbHex = c => "#" + c.map(v => clamp(round(v), 0, 255).toString(16).padStart(2, "0")).join("");
+const bbTint = (c, t) => cmix(c, [255, 255, 255], t);
+const bbShade = (c, k) => cmul(c, k);
+const bbLum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+function bbBright(c) { let o = c.slice(); while (bbLum(o) < 95) o = bbTint(o, 0.18); return o; }
+// recolore um sprite pronto trocando o matiz (preserva branco dos olhos/dentes e contornos pretos)
+function bbTintCanvas(src, target) {
+  try {
+    const cv = mkCanvas(src.width, src.height), ctx = cv.getContext("2d");
+    ctx.drawImage(src, 0, 0); cv.lw = src.lw;
+    const img = ctx.getImageData(0, 0, src.width, src.height), d = img.data;
+    const [tr, tg, tb] = target.map(v => v / 255), tmx = Math.max(tr, tg, tb), tmn = Math.min(tr, tg, tb);
+    let th = 0; const td = tmx - tmn;
+    if (td > 0) { if (tmx === tr) th = ((tg - tb) / td) % 6; else if (tmx === tg) th = (tb - tr) / td + 2; else th = (tr - tg) / td + 4; th *= 60; if (th < 0) th += 360; }
+    const ts = tmx === 0 ? 0 : td / tmx;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 8) continue;
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+      if (l > 0.93 || l < 0.035) continue;
+      const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1) || 1);
+      const ns = clamp(s * 0.35 + ts * 0.75, 0, 0.92);
+      const c_ = (1 - Math.abs(2 * l - 1)) * ns, x_ = c_ * (1 - Math.abs(((th / 60) % 2) - 1)), m_ = l - c_ / 2;
+      let rgb; const h6 = th / 60;
+      if (h6 < 1) rgb = [c_, x_, 0]; else if (h6 < 2) rgb = [x_, c_, 0]; else if (h6 < 3) rgb = [0, c_, x_];
+      else if (h6 < 4) rgb = [0, x_, c_]; else if (h6 < 5) rgb = [x_, 0, c_]; else rgb = [c_, 0, x_];
+      d[i] = (rgb[0] + m_) * 255; d[i + 1] = (rgb[1] + m_) * 255; d[i + 2] = (rgb[2] + m_) * 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  } catch (e) { return src; }
+}
+
+// ---------- definicao ----------
+function bbSanitizeDef(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const pick = (v, dflt) => BB_BASE.includes(v) ? v : dflt;
+  const color = /^#[0-9a-fA-F]{6}$/.test(raw.color || "") ? raw.color.toLowerCase() : "#7c4dff";
+  return {
+    id: String(raw.id || ("c" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36))).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "c1",
+    name: String(raw.name || "Bolinha Nova").trim().slice(0, 20) || "Bolinha Nova",
+    size: BB_SIZES[raw.size] ? raw.size : "medio",
+    color,
+    face: pick(raw.face, "aranha"), basic: pick(raw.basic, "ferro"), special: pick(raw.special, "hulk"),
+    ult: pick(raw.ult, "wolverine"), passive: pick(raw.passive, "aranha"),
+  };
+}
+
+// ---------- sprite proprio a partir dos assets de rostos (sem tocar no cache dos originais) ----------
+function bbMakeSprite(def, col, ang, r, god, berserk) {
+  const face = god && ["destino", "hulk", "venom"].includes(def.ult) ? def.ult : def.face;
+  const body = [bbTint(col, 0.12), bbShade(col, 0.58)], glowc = col;
+  if (face === "ferro") {
+    return make_ball(true, ang, r, { body, plate: [bbTint(col, 0.78), bbTint(col, 0.45)], eye: [150, 240, 255], border: [255, 255, 255], glow: glowc });
+  }
+  if (face === "destino") {
+    const sty = god
+      ? { god: true, crown: "ring", body: [bbTint(col, 0.86), bbTint(col, 0.6)], mask: [[232, 236, 242], [125, 131, 141]], eye: bbTint(col, 0.35), border: [255, 210, 80], glow: glowc }
+      : { body, mask: [[232, 236, 242], [125, 131, 141]], eye: bbTint(col, 0.35), border: [255, 255, 255], glow: glowc };
+    return make_ball(false, ang, r, sty);
+  }
+  if (face === "hulk") return make_face_ball(body, god ? bbTint(col, 0.3) : [255, 255, 255], glowc, (d, P, q) => hulk_face(d, P, q, god), ang, r);
+  if (face === "wolverine") return make_face_ball(body, [255, 255, 255], berserk ? [255, 70, 50] : glowc, (d, P, q) => wolv_face(d, P, q, berserk), ang, r);
+  if (face === "venom") {
+    const dark = [cmix(col, [10, 10, 14], 0.68), cmix(col, [4, 4, 6], 0.85)];
+    return make_face_ball(dark, bbTint(col, 0.45), glowc, (d, P, q) => venom_face(d, P, q, god), ang, r, god);
+  }
+  // aranha: o rosto cobre quase tudo, entao gera no padrao e recolore o sprite inteiro
+  const spr = make_face_ball([[225, 45, 55], [140, 15, 25]], [255, 255, 255], [255, 90, 90], spider_face, ang, r);
+  return bbTintCanvas(spr, col);
+}
+
+// ---------- monta o personagem jogavel ----------
+function bbBuildChar(def) {
+  const col = bbHexRgb(def.color), COLOR = bbBright(col);
+  const src = k => CHARS[k];
+  const ultSrc = src(def.ult);
+  const GOD_R = ultSrc.GOD_R || SIZES[def.size] + 26;
+  const involved = [...new Set([def.face, def.basic, def.special, def.ult, def.passive])];
+  const sprCache = {};
+  // handler dos orbes: roubo de vida so para o Destino original; o criado usa a passiva generica
+  const spellKind = () => ({
+    hit: (E, s, u, dd) => {
+      const m = E.balls[s.team];
+      if (!dd || !m || m.dead || !m.ch || m.ch.__bb || m.ch.NAME !== "DOUTOR DESTINO") return;
+      const h_ = E.heal(m, dd * 0.2); if (h_ > 0) { m.st.steal.push([u.x, u.y, 0, h_]); E.ev("steal", u.x); }
+    },
+  });
+  const C = {
+    NAME: def.name.toUpperCase(), SIZE: def.size, COLOR, BODY: bbShade(col, 0.85),
+    BOOM_COLS: [bbTint(col, 0.55), [255, 255, 255], bbShade(col, 0.6)],
+    SHARDS: [col, bbShade(col, 0.55), bbTint(col, 0.6), [255, 255, 255]],
+    THEME: [COLOR, bbShade(col, 0.24), bbShade(col, 0.13), bbShade(col, 0.09)],
+    FICHA: [src(def.basic).FICHA[0], src(def.special).FICHA[1], src(def.passive).FICHA[2], src(def.ult).FICHA[3]],
+    ULT_NAME: ultSrc.ULT_NAME, ULT_COL: ultSrc.ULT_COL || COLOR, GOD_R,
+    __bb: def,
+    sprite(E, me, ang) {
+      const god = me.god > 0 && ["destino", "hulk", "venom"].includes(def.ult);
+      const berserk = def.face === "wolverine" && !god && me.hp < 0.4 * me.maxhp;
+      const r = god ? GOD_R : me.base_r, k = E.qa(ang), key = (god ? "g" : berserk ? "b" : "n") + "|" + r + "|" + k;
+      return sprCache[key] || (sprCache[key] = bbMakeSprite(def, col, dirAng(k), r, god, berserk));
+    },
+    setup(E, me) {
+      const merged = {};
+      for (const k of involved) { src(k).setup(E, me); Object.assign(merged, me.st); }
+      me.st = merged;
+      if (involved.includes("destino")) E.SHOT_KINDS.spell = spellKind();
+    },
+    basic(E, me, ox, oy, mult) { src(def.basic).basic(E, me, ox, oy, mult); },
+    ult_start(E, me) { ultSrc.ult_start(E, me); },
+    ult_end(E, me) { if (ultSrc.ult_end) ultSrc.ult_end(E, me); },
+    ult_active(E, me) { return ultSrc.ult_active ? ultSrc.ult_active(E, me) : undefined; },
+    busy(E, me) {
+      for (const k of new Set([def.special, def.ult])) { const b = src(k).busy; if (b && b(E, me)) return true; }
+      return false;
+    },
+    dodge(E, me, kind) { return def.passive === "aranha" ? src("aranha").dodge(E, me, kind) : false; },
+    damage_out(E, me, dmg) {
+      if (def.passive === "hulk" || def.passive === "wolverine") return src(def.passive).damage_out(E, me, dmg);
+      if (def.passive === "destino" && dmg > 0 && me.hp > 0) {
+        const h_ = E.heal(me, dmg * 0.2);
+        if (h_ > 0) { const foe = E.foe_of(me); if (me.st.steal) me.st.steal.push([foe.x, foe.y, 0, h_]); E.ev("steal", me.x); }
+      }
+      return dmg;
+    },
+    damage_in(E, me, dmg) { return ultSrc.damage_in ? ultSrc.damage_in(E, me, dmg) : undefined; },
+    interrupt(E, me) { const f = src(def.special).interrupt; if (f) f(E, me); },
+    on_wall(E, me, imp) { if (def.ult === "hulk") src("hulk").on_wall(E, me, imp); },
+    contact(E, me, foe, nx, ny, mx, my) {
+      const foeHp0 = foe.hp;
+      if (def.ult === "hulk") src("hulk").contact(E, me, foe, nx, ny, mx, my);
+      const bc = src(def.basic).contact;
+      if (bc && !(def.ult === "hulk" && def.basic === "hulk") && !(me.st.smash)) {
+        const hp0 = me.hp;
+        bc(E, me, foe, nx, ny, mx, my);
+        // curinha da Simbiose so conta se ela for a passiva
+        if (def.basic === "venom" && def.passive !== "venom" && me.hp > hp0) me.hp = hp0;
+      } else if (!bc && def.passive === "venom" && def.ult !== "hulk" && !me.hitcd) {
+        me.hitcd = 15;
+        const dd = E.damage(foe, 5, mx, my, bbTint(col, 0.4), ["path", E.histOf(me), COLOR]);
+        if (dd) E.float_text(foe, `-${round(dd)}`, bbTint(col, 0.5));
+        E.rings.push([mx, my, 20, 12, 14, bbTint(col, 0.5)]); E.shake = max(E.shake, 5); E.ev("bite", mx);
+      }
+      if (def.passive === "venom" && def.basic !== "venom" && foe.hp < foeHp0) {
+        if (E.heal(me, 2) > 0.5) for (let i = 0; i < 4; i++) E.parts.push([me.x + E.rng.uniform(-me.r * 0.6, me.r * 0.6), me.y + E.rng.uniform(-me.r * 0.3, me.r * 0.5), E.rng.uniform(-1, 1), -2.5, 14, bbTint(col, 0.5)]);
+      }
+    },
+    update(E, me) {
+      if (involved.includes("destino") && E.SHOT_KINDS.spell && !E.SHOT_KINDS.spell.__bb) {
+        const k = spellKind(); k.__bb = true; E.SHOT_KINDS.spell = k;
+      }
+      // ordem: passiva, normal, especial e ULT por ultimo (quem manda na posicao/nomove)
+      const order = [];
+      for (const k of [def.passive, def.basic, def.special, def.ult]) {
+        const i = order.indexOf(k); if (i >= 0) order.splice(i, 1); order.push(k);
+      }
+      for (const k of order) {
+        const run =
+          k === "ferro" ? (def.passive === "ferro" || def.special === "ferro") :
+          k === "destino" ? (def.special === "destino" || def.ult === "destino") :
+          k === "hulk" ? true :
+          k === "wolverine" ? (def.special === "wolverine" || def.ult === "wolverine" || def.passive === "wolverine") :
+          k === "aranha" ? (def.special === "aranha" || def.ult === "aranha") :
+          k === "venom" ? (def.basic === "venom" || def.special === "venom" || def.ult === "venom") : false;
+        if (!run) continue;
+        const st = me.st;
+        if (k === "ferro") { if (def.special !== "ferro") st.next_beam = Infinity; if (def.passive !== "ferro") st.nano_lvl = 99; }
+        if (k === "destino" && def.special !== "destino") st.next_summon = Infinity;
+        if (k === "hulk" && def.special !== "hulk") st.next_stomp = Infinity;
+        if (k === "wolverine" && def.special !== "wolverine") st.next_x = Infinity;
+        if (k === "aranha" && def.special !== "aranha") st.next_swing = Infinity;
+        if (k === "venom" && def.special !== "venom") st.next_bite = Infinity;
+        const hideGod = (k === "destino" || k === "hulk" || k === "venom") && def.ult !== k;
+        const gateFuria = (k === "hulk" || k === "wolverine") && def.passive !== k;
+        const god0 = me.god, maxhp0 = me.maxhp;
+        if (hideGod) me.god = 0;
+        if (gateFuria) me.maxhp = max(me.hp, 1); // sem regenerar nem entrar em furia
+        try { src(k).update(E, me); } finally { me.god = god0; me.maxhp = maxhp0; }
+      }
+    },
+    tick(E, me) {
+      for (const k of involved) { const t = src(k).tick; if (t) t(E, me); }
+      if (def.passive === "aranha" && def.special !== "aranha" && def.ult !== "aranha" && me.st.sense) me.st.sense = max(0, me.st.sense - 1);
+    },
+    end(E, me) { for (const k of involved) { const f = src(k).end; if (f) f(E, me); } },
+    air(E, me) {
+      let a = 0;
+      for (const k of new Set([def.special, def.ult])) { const f = src(k).air; if (f) a = max(a, f(E, me) || 0); }
+      return a;
+    },
+    on_top(E, me) {
+      for (const k of new Set([def.special, def.ult])) { const f = src(k).on_top; if (f && f(E, me)) return true; }
+      return false;
+    },
+    draw_under(E, me, ctx, dr) {
+      const list = [];
+      if (def.special === "ferro") list.push("ferro");
+      if (def.basic === "hulk" || def.special === "hulk") list.push("hulk");
+      if (def.special === "aranha" || def.ult === "aranha") list.push("aranha");
+      if (def.basic === "venom" || def.ult === "venom") list.push("venom");
+      for (const k of list) src(k).draw_under(E, me, ctx, dr);
+    },
+    draw_top(E, me, ctx, dr) {
+      if (def.passive === "ferro") src("ferro").draw_top(E, me, ctx, dr);
+      if (def.passive === "destino") src("destino").draw_top(E, me, ctx, dr);
+      if (def.special === "venom") src("venom").draw_top(E, me, ctx, dr);
+    },
+    aura(E, me, ctx, dr, bx, by) { if (ultSrc.aura) ultSrc.aura(E, me, ctx, dr, bx, by); },
+    overlay(E, me, ctx, dr, bx, by) {
+      if (ultSrc.overlay) ultSrc.overlay(E, me, ctx, dr, bx, by);
+      if (def.passive === "aranha") src("aranha").overlay(E, me, ctx, dr, bx, by);
+    },
+    celebrate(E, me, ph) { const f = src(def.face).celebrate; if (f) f(E, me, ph); },
+    draw_win(E, me, ctx, dr, wx, wy, ph2) { const f = src(def.face).draw_win; if (f) f(E, me, ctx, dr, wx, wy, ph2); },
+    draw_win_fx(E, me, ctx, dr) { const f = src(def.face).draw_win_fx; if (f) f(E, me, ctx, dr); },
+    warm(E, me) { for (const k of involved) { const f = src(k).warm; if (f) f(E, me); } },
+  };
+  return C;
+}
+
+// ---------- registro + persistencia ----------
+const BBCreator = {
+  defs: [], onChange: null,
+  ids() { return this.defs.map(d => "custom:" + d.id); },
+  register(def) { CHARS["custom:" + def.id] = bbBuildChar(def); },
+  load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("bb_custom_chars_v1") || "[]");
+      this.defs = (Array.isArray(raw) ? raw : []).map(bbSanitizeDef).filter(Boolean);
+    } catch (e) { this.defs = []; }
+    const seen = new Set();
+    for (const d of this.defs) { while (seen.has(d.id)) d.id += "x"; seen.add(d.id); this.register(d); }
+  },
+  persist() { try { localStorage.setItem("bb_custom_chars_v1", JSON.stringify(this.defs)); } catch (e) {} },
+  save(def) {
+    def = bbSanitizeDef(def);
+    const i = this.defs.findIndex(d => d.id === def.id);
+    if (i >= 0) this.defs[i] = def; else this.defs.push(def);
+    this.register(def); this.persist(); if (this.onChange) this.onChange();
+    return def;
+  },
+  remove(id) {
+    this.defs = this.defs.filter(d => d.id !== id);
+    delete CHARS["custom:" + id];
+    this.persist(); if (this.onChange) this.onChange();
+  },
+  registerDraft(def) {
+    def = bbSanitizeDef({ ...def, id: "rascunho" });
+    CHARS["custom:rascunho"] = bbBuildChar(def);
+    return "custom:rascunho";
+  },
+};
+if (typeof localStorage !== "undefined") BBCreator.load();
+
+// ---------- interface do criador ----------
+if (typeof document !== "undefined" && document.getElementById("creator")) {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const PALETTE = ["#e63c3c", "#ff7a1a", "#ffcd28", "#3ecf5a", "#18b7a6", "#2f9df4", "#3b5bff", "#7c4dff", "#c44dff", "#ff4d9d", "#8d5a2b", "#f2f2f2", "#9aa0b4", "#2b2f3a"];
+  let draft = bbSanitizeDef({ name: "Bolinha Nova", size: "medio", color: "#7c4dff", face: "aranha", basic: "ferro", special: "hulk", ult: "wolverine", passive: "aranha" });
+  let editingId = null;
+
+  const slotLabel = { basic: "Ataque normal (2s)", special: "Especial", ult: "ULT", passive: "Passiva" };
+  function buildControls() {
+    $("cr-face").innerHTML = BB_BASE.map(k =>
+      `<button class="pick" type="button" data-face="${k}" style="--c:${css(CHARS[k].COLOR)}" aria-pressed="false"><canvas width="112" height="112"></canvas><span>${BB_SHORT[k]}</span></button>`).join("");
+    $("cr-size").innerHTML = Object.keys(BB_SIZES).map(k =>
+      `<button class="btn cr-seg" type="button" data-size="${k}" aria-pressed="false">${BB_SIZES[k]}</button>`).join("");
+    $("cr-palette").innerHTML = PALETTE.map(c =>
+      `<button class="cr-swatch" type="button" data-color="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join("");
+    for (const slot of ["basic", "special", "ult", "passive"]) {
+      $("cr-" + slot).innerHTML = BB_BASE.map(k => {
+        const [nm] = BB_ABILITIES[slot][k];
+        return `<option value="${k}">${nm} — ${BB_SHORT[k]}</option>`;
+      }).join("");
+    }
+    refreshOpponent();
+  }
+  function refreshOpponent() {
+    const sel = $("cr-opp"), cur = sel.value || "venom";
+    sel.innerHTML = BB_BASE.map(k => `<option value="${k}">${BB_SHORT[k]}</option>`).join("") +
+      BBCreator.defs.map(d => `<option value="custom:${d.id}">${esc(d.name)} (criado)</option>`).join("");
+    sel.value = [...sel.options].some(o => o.value === cur) ? cur : "venom";
+  }
+  function drawFaceIcons() {
+    const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
+    for (const btn of $("cr-face").children) {
+      const k = btn.dataset.face, c = btn.querySelector("canvas"), x = c.getContext("2d");
+      const me = { base_r: SIZES[CHARS[k].SIZE], god: 0, hp: 200, maxhp: 200, r: SIZES[CHARS[k].SIZE] };
+      const spr = CHARS[k].sprite(fake, me, 0);
+      x.clearRect(0, 0, 112, 112); const sz = spr.lw * 100 / (2 * me.r);
+      x.drawImage(spr, 56 - sz / 2, 56 - sz / 2, sz, sz);
+    }
+  }
+  function drawPreview() {
+    const ch = bbBuildChar(draft), fake = { qa: a => pmod(round(a / TAU * 24), 24) };
+    const r = SIZES[draft.size], me = { base_r: r, god: 0, hp: 200, maxhp: 200, r };
+    const spr = ch.sprite(fake, me, 0), cv = $("cr-preview"), x = cv.getContext("2d");
+    x.clearRect(0, 0, cv.width, cv.height);
+    const sz = spr.lw * (cv.width * 0.92) / (2 * 96); // escala fixa: tamanho escolhido aparece de verdade
+    x.drawImage(spr, cv.width / 2 - sz / 2, cv.height / 2 - sz / 2, sz, sz);
+    $("cr-ficha").innerHTML = ch.FICHA.map(ln => `<li>${esc(ln.replace("Passiva: ", "Passiva: "))}</li>`).join("");
+  }
+  function refreshDraft() {
+    $("cr-name").value = draft.name;
+    for (const b of $("cr-face").children) b.setAttribute("aria-pressed", String(b.dataset.face === draft.face));
+    for (const b of $("cr-size").children) b.setAttribute("aria-pressed", String(b.dataset.size === draft.size));
+    for (const b of $("cr-palette").children) b.classList.toggle("on", b.dataset.color === draft.color);
+    $("cr-color").value = draft.color;
+    for (const slot of ["basic", "special", "ult", "passive"]) {
+      $("cr-" + slot).value = draft[slot];
+      const [nm, desc] = BB_ABILITIES[slot][draft[slot]];
+      $("cr-" + slot + "-desc").textContent = desc;
+    }
+    $("cr-save").textContent = editingId ? "Salvar alterações" : "Salvar personagem";
+    drawPreview();
+  }
+  function summary(d) {
+    return `${BB_SIZES[d.size]} · ${BB_ABILITIES.basic[d.basic][0]} · ${BB_ABILITIES.special[d.special][0]} · ULT ${BB_ABILITIES.ult[d.ult][0]} · ${BB_ABILITIES.passive[d.passive][0]}`;
+  }
+  function refreshList() {
+    const list = $("cr-list");
+    if (!BBCreator.defs.length) {
+      list.innerHTML = `<p class="note">Nenhum personagem criado ainda. Monte um acima e salve: ele entra nos seletores de lutador e fica guardado neste navegador.</p>`;
+      return;
+    }
+    list.innerHTML = BBCreator.defs.map(d => `
+      <div class="cr-item">
+        <canvas width="96" height="96" data-mini="${d.id}"></canvas>
+        <div class="cr-item-txt"><b>${esc(d.name)}</b><span>${esc(summary(d))}</span></div>
+        <div class="cr-item-btns">
+          <button class="btn" type="button" data-act="fight" data-id="${d.id}">Lutar</button>
+          <button class="btn" type="button" data-act="edit" data-id="${d.id}">Editar</button>
+          <button class="btn" type="button" data-act="del" data-id="${d.id}">Excluir</button>
+        </div>
+      </div>`).join("");
+    const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
+    for (const cv of list.querySelectorAll("[data-mini]")) {
+      const d = BBCreator.defs.find(x => x.id === cv.dataset.mini), ch = CHARS["custom:" + d.id];
+      const r = SIZES[d.size], me = { base_r: r, god: 0, hp: 200, maxhp: 200, r };
+      const spr = ch.sprite(fake, me, 0), x = cv.getContext("2d"), sz = spr.lw * 88 / (2 * 96);
+      x.drawImage(spr, 48 - sz / 2, 48 - sz / 2, sz, sz);
+    }
+  }
+  function refreshAll() { refreshDraft(); refreshList(); refreshOpponent(); }
+
+  buildControls(); drawFaceIcons(); refreshAll();
+  const prevOnChange = BBCreator.onChange;
+  BBCreator.onChange = () => { if (prevOnChange) prevOnChange(); refreshList(); refreshOpponent(); };
+
+  $("cr-name").addEventListener("input", () => { draft.name = $("cr-name").value.slice(0, 20); drawPreview(); });
+  $("cr-face").addEventListener("click", e => { const b = e.target.closest("[data-face]"); if (b) { draft.face = b.dataset.face; refreshDraft(); } });
+  $("cr-size").addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (b) { draft.size = b.dataset.size; refreshDraft(); } });
+  $("cr-palette").addEventListener("click", e => { const b = e.target.closest("[data-color]"); if (b) { draft.color = b.dataset.color; refreshDraft(); } });
+  $("cr-color").addEventListener("input", () => { draft.color = $("cr-color").value; refreshDraft(); });
+  for (const slot of ["basic", "special", "ult", "passive"])
+    $("cr-" + slot).addEventListener("change", () => { draft[slot] = $("cr-" + slot).value; refreshDraft(); });
+  $("cr-random").addEventListener("click", () => {
+    const pick = () => BB_BASE[Math.floor(Math.random() * BB_BASE.length)];
+    draft = bbSanitizeDef({ ...draft, id: editingId || undefined, face: pick(), basic: pick(), special: pick(), ult: pick(), passive: pick(),
+      size: Object.keys(BB_SIZES)[Math.floor(Math.random() * 3)], color: PALETTE[Math.floor(Math.random() * PALETTE.length)] });
+    refreshDraft();
+  });
+  $("cr-save").addEventListener("click", () => {
+    const saved = BBCreator.save({ ...draft, id: editingId || undefined });
+    editingId = saved.id; draft = { ...saved }; refreshAll();
+    $("cr-msg").textContent = `${saved.name} salvo! Já dá pra escolher ele nos seletores de lutador.`;
+  });
+  $("cr-test").addEventListener("click", () => {
+    const id = BBCreator.registerDraft(draft);
+    if (window.BBApp) window.BBApp.fight(id, $("cr-opp").value);
+  });
+  $("cr-list").addEventListener("click", e => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const d = BBCreator.defs.find(x => x.id === b.dataset.id); if (!d) return;
+    if (b.dataset.act === "fight" && window.BBApp) window.BBApp.fight("custom:" + d.id, $("cr-opp").value);
+    if (b.dataset.act === "edit") {
+      editingId = d.id; draft = { ...d }; refreshDraft();
+      $("creator").open = true; $("cr-name").focus();
+      $("cr-msg").textContent = `Editando ${d.name}. Salve para aplicar.`;
+    }
+    if (b.dataset.act === "del") {
+      BBCreator.remove(d.id);
+      if (editingId === d.id) editingId = null;
+      $("cr-msg").textContent = `${d.name} excluído.`;
+    }
+  });
+  $("cr-export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(BBCreator.defs, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "bolinha-bugada-personagens.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+  $("cr-import").addEventListener("change", async () => {
+    const f = $("cr-import").files[0]; if (!f) return;
+    try {
+      const raw = JSON.parse(await f.text());
+      const arr = (Array.isArray(raw) ? raw : [raw]).map(bbSanitizeDef).filter(Boolean);
+      if (!arr.length) throw new Error("vazio");
+      for (const d of arr) { d.id = d.id + "-" + Math.floor(Math.random() * 1e5).toString(36); BBCreator.save(d); }
+      $("cr-msg").textContent = `${arr.length} personagem(ns) importado(s).`;
+    } catch (err) { $("cr-msg").textContent = "Não consegui importar: arquivo JSON inválido."; }
+    $("cr-import").value = "";
+  });
+}

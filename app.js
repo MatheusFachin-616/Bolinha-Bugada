@@ -1,7 +1,9 @@
 // ===== tela: escolha dos lutadores, equilibrio, e a luta tocando ao vivo =====
 {
-  const ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom"];
+  const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom"];
   const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom" };
+  const order = () => BASE_ORDER.concat(typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
+  const nameOf = k => (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
   const S = { a: "aranha", b: "venom", seed: 7, sound: true, balance: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
@@ -11,11 +13,16 @@
 
   // ---------- escolha ----------
   function buildGrid(gid, side) {
-    const g = $(gid); g.innerHTML = ORDER.map(k => `<button class="pick" type="button" data-k="${k}" style="--c:${css(CHARS[k].COLOR)}" aria-pressed="false"><canvas width="112" height="112"></canvas><span>${SHORT[k]}</span></button>`).join("");
-    g.addEventListener("click", e => {
-      const b = e.target.closest(".pick"); if (!b || b.disabled) return;
-      S[side] = b.dataset.k; save(); refresh();
-    });
+    const g = $(gid);
+    g.innerHTML = order().map(k => `<button class="pick" type="button" data-k="${k}" style="--c:${css(CHARS[k].COLOR)}" aria-pressed="false"><canvas width="112" height="112"></canvas><span></span></button>`).join("");
+    for (const btn of g.children) btn.querySelector("span").textContent = nameOf(btn.dataset.k);
+    if (!g.dataset.wired) {
+      g.dataset.wired = "1";
+      g.addEventListener("click", e => {
+        const b = e.target.closest(".pick"); if (!b) return;
+        S[side] = b.dataset.k; save(); refresh();
+      });
+    }
   }
   function drawIcons() {
     const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
@@ -28,10 +35,12 @@
     }
   }
   function refresh() {
-    for (const [gid, side, other] of [["gridA", "a", "b"], ["gridB", "b", "a"]]) for (const btn of $(gid).children) {
-      btn.setAttribute("aria-pressed", String(btn.dataset.k === S[side])); btn.disabled = btn.dataset.k === S[other];
+    if (!CHARS[S.a]) S.a = "aranha";
+    if (!CHARS[S.b]) S.b = "venom";
+    for (const [gid, side] of [["gridA", "a"], ["gridB", "b"]]) for (const btn of $(gid).children) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.k === S[side]));
     }
-    $("nameA").textContent = SHORT[S.a]; $("nameB").textContent = SHORT[S.b];
+    $("nameA").textContent = nameOf(S.a); $("nameB").textContent = nameOf(S.b);
     $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance;
   }
   buildGrid("gridA", "a"); buildGrid("gridB", "b"); refresh();
@@ -43,7 +52,8 @@
   // ---------- equilibrio automatico (igual ao batalha.py) ----------
   function simOnce(a, b, seed, mult) { const E = Battle(a, b, seed, mult); while (E.end_f === null && E.f <= 120 * FPS) { E.step(); E.f++; } return E; }
   function balanceFor(a, b) {
-    const key = a + "|" + b; if (multCache[key]) return multCache[key];
+    const sig = k => CHARS[k] && CHARS[k].__bb ? JSON.stringify(CHARS[k].__bb) : k;
+    const key = sig(a) + "|" + sig(b); if (multCache[key]) return multCache[key];
     let mult = [1, 1];
     for (let it = 0; it < 6; it++) {
       let wa = 0, ok = 0;
@@ -167,6 +177,11 @@
     let n = min(4, Math.floor(acc / step)); acc -= n * step; if (acc > step) acc = 0;
     for (let i = 0; i < n; i++) { tick(i === n - 1); if (P.done) { acc = 0; break; } }
     Audio_.musicTick(P && P.phase === "fight" && !P.done && P.E.end_f === null);
+  }
+  window.BBApp = { fight(a, b) { S.a = a; S.b = b; save(); refresh(); start(a, b, S.seed); } };
+  if (typeof BBCreator !== "undefined") {
+    const prev = BBCreator.onChange;
+    BBCreator.onChange = () => { if (prev) prev(); buildGrid("gridA", "a"); buildGrid("gridB", "b"); drawIcons(); refresh(); };
   }
   $("go").addEventListener("click", () => start(S.a, S.b, S.seed));
   $("again").addEventListener("click", () => start(P.a, P.b, P.seed));

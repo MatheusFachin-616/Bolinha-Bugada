@@ -53,6 +53,32 @@ h1 span{color:var(--acc)}
 #end .btn{flex:1}
 #load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:var(--acc);background:rgba(0,0,0,.6)}
 #load.on{display:flex}
+
+details#creator{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:14px}
+details#creator summary{font-weight:900;font-size:18px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details#creator summary span{color:var(--acc)}
+.cr-top{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:8px}
+#cr-preview{width:150px;height:150px;background:#0f1119;border:1px solid var(--line);border-radius:16px}
+.cr-ficha{margin:0;padding-left:18px;color:var(--dim);font-size:14px}
+.cr-label{font-weight:900;font-size:15px;margin:14px 0 8px}
+.cr-name{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#0f1119;padding:0 14px;font-size:18px;font-weight:900}
+.cr-seg[aria-pressed=true]{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.cr-palette{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cr-swatch{width:40px;height:40px;border-radius:12px;border:3px solid transparent;padding:0}
+.cr-swatch.on{border-color:#fff}
+#cr-color{width:52px;height:44px;border:1px solid var(--line);border-radius:12px;background:#0f1119;padding:4px}
+.cr-select{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#0f1119;padding:0 12px;font-weight:600}
+.cr-desc{color:var(--dim);font-size:13px;margin:6px 0 0}
+.cr-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.cr-actions .btn{flex:1;min-width:140px}
+#cr-save{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.cr-item{display:flex;gap:12px;align-items:center;background:#1d2030;border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:10px;flex-wrap:wrap}
+.cr-item canvas{width:64px;height:64px}
+.cr-item-txt{flex:1;min-width:160px;display:flex;flex-direction:column}
+.cr-item-txt span{color:var(--dim);font-size:13px}
+.cr-item-btns{display:flex;gap:8px;flex-wrap:wrap}
+.cr-io{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.cr-io label.btn{display:inline-flex;align-items:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -72,6 +98,52 @@ h1 span{color:var(--acc)}
     <p class="note" id="balnote">Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%.</p>
   </div>
   <button class="go" id="go" type="button">LUTAR</button>
+
+  <details id="creator">
+    <summary>Criar <span>personagem</span></summary>
+    <div class="cr-top">
+      <canvas id="cr-preview" width="300" height="300" aria-label="Prévia do personagem"></canvas>
+      <div>
+        <p class="cr-label" style="margin-top:0">Ficha</p>
+        <ul class="cr-ficha" id="cr-ficha"></ul>
+        <p class="note">Vida 200, igual ao elenco. A cor também vira o tema da arena quando ela é sorteada.</p>
+      </div>
+    </div>
+    <p class="cr-label"><label for="cr-name">Nome</label></p>
+    <input class="cr-name" id="cr-name" type="text" maxlength="20" autocomplete="off">
+    <p class="cr-label">Rosto (assets do elenco)</p>
+    <div class="grid" id="cr-face"></div>
+    <p class="cr-label">Tamanho</p>
+    <div class="row" id="cr-size"></div>
+    <p class="cr-label">Cor principal</p>
+    <div class="cr-palette" id="cr-palette"></div>
+    <div class="row" style="margin-top:10px"><label for="cr-color">Outra cor:</label><input type="color" id="cr-color" value="#7c4dff"></div>
+    <p class="cr-label"><label for="cr-basic">Ataque normal (2s)</label></p>
+    <select class="cr-select" id="cr-basic"></select><p class="cr-desc" id="cr-basic-desc"></p>
+    <p class="cr-label"><label for="cr-special">Especial</label></p>
+    <select class="cr-select" id="cr-special"></select><p class="cr-desc" id="cr-special-desc"></p>
+    <p class="cr-label"><label for="cr-ult">ULT</label></p>
+    <select class="cr-select" id="cr-ult"></select><p class="cr-desc" id="cr-ult-desc"></p>
+    <p class="cr-label"><label for="cr-passive">Passiva</label></p>
+    <select class="cr-select" id="cr-passive"></select><p class="cr-desc" id="cr-passive-desc"></p>
+    <p class="note">Detalhe honesto: as curinhas dos golpes do Venom (tentáculos e mordida) acompanham os golpes dele mesmo se a passiva for outra; e a máscara amarela do Wolverine e o cabelo do Hulk mantêm a cor original, como no elenco.</p>
+    <p class="cr-label"><label for="cr-opp">Adversário do teste</label></p>
+    <select class="cr-select" id="cr-opp"></select>
+    <div class="cr-actions">
+      <button class="btn" id="cr-random" type="button">Sortear combinação</button>
+      <button class="btn" id="cr-test" type="button">Testar luta</button>
+      <button class="btn" id="cr-save" type="button">Salvar personagem</button>
+    </div>
+    <p class="note" id="cr-msg" role="status"></p>
+    <p class="cr-label">Meus personagens</p>
+    <div id="cr-list"></div>
+    <div class="cr-io">
+      <button class="btn" id="cr-export" type="button">Exportar JSON</button>
+      <label class="btn" for="cr-import">Importar JSON</label>
+      <input type="file" id="cr-import" accept="application/json,.json" hidden>
+    </div>
+    <p class="note">Os personagens criados ficam salvos neste navegador e entram nos seletores de lutador — inclusive contra eles mesmos, no espelho.</p>
+  </details>
   <p class="note">A seed muda a luta, o vencedor e a cor da arena. As seeds daqui não dão a mesma luta que a mesma seed no motor em Python.</p>
 </section>
 <section id="arena" aria-label="Luta">
@@ -91,6 +163,7 @@ h1 span{color:var(--acc)}
 <script src="draw.js"></script>
 <script src="chars.js"></script>
 <script src="audio.js"></script>
+<script src="creator.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
