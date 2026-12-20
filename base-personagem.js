@@ -17,10 +17,13 @@
 //   });
 //
 // Tipos de golpe (normal, especial e ULT): "tiro", "perseguidor", "rajada",
-// "soco", "area", "escudo", "cura", "lentidao", "aliado" e "transformacao"
-// (esta ultima so na ULT). Passivas: "regeneracao", "furia",
+// "soco", "area", "escudo", "cura", "lentidao", "aliado", "transformacao"
+// (esta ultima so na ULT), "roubo_especial" (avanca, agarra e rouba o
+// especial do inimigo para usar uma vez) e "absorcao" (agarra drenando vida
+// e arremessa no fim). Passivas: "regeneracao", "furia",
 // "escudo_periodico", "desvio", "resistencia", "roubo_de_vida", "carga_ult",
-// "sorte" (chance de tiro critico dourado) e "velocidade" (anda mais rapido).
+// "sorte" (chance de tiro critico dourado), "velocidade" (anda mais rapido)
+// e "dreno_contato" (cura um valor fixo a cada golpe corpo a corpo).
 // Parametros comuns: nome, dano, cooldown (s, no especial), velocidade, cor,
 // quantidade, raio, duracao (s), empurrao, lentidao (s), roubo (0 a 1),
 // desenho: "carta" (projetil carta girando), sequencia (s entre tiros),
@@ -57,6 +60,8 @@ const BB_BASE_GOLPES = {
   lentidao: "lentidao", gelo: "lentidao", congelar: "lentidao",
   aliado: "aliado", invocacao: "aliado", ajudante: "aliado",
   transformacao: "transformacao", transformar: "transformacao", forma: "transformacao",
+  roubo_especial: "roubo_especial", toque: "roubo_especial", absorver: "roubo_especial", copiar_especial: "roubo_especial",
+  absorcao: "absorcao", agarrar_dreno: "absorcao", dreno_agarrado: "absorcao",
 };
 const BB_BASE_PASSIVAS = {
   regeneracao: "regeneracao", regen: "regeneracao",
@@ -68,7 +73,41 @@ const BB_BASE_PASSIVAS = {
   carga_ult: "carga_ult", ult_rapida: "carga_ult",
   sorte: "sorte", critico: "sorte",
   velocidade: "velocidade", rapido: "velocidade",
+  dreno_contato: "dreno_contato", dreno: "dreno_contato",
 };
+
+// ---------- especiais roubaveis do elenco feito a mao (chars.js) ----------
+// O golpe "roubo_especial" precisa executar o especial do inimigo. Quem foi
+// criado nesta base expoe a descricao do especial (vale a de verdade); quem
+// veio do criador visual expoe a fonte (__bb.special); o elenco de chars.js
+// tem o especial em codigo, entao aqui vai a representacao dele em descricao
+// da base, com o dano original aproximado — quem rouba aplica a fracao.
+// Qualquer personagem futuro que copie golpe (ex.: uma Mistica) usa a mesma
+// tabela; personagem novo feito a mao entra com uma linha aqui.
+const BB_ESPECIAIS_ROUBAVEIS = {
+  ferro:    { tipo: "tiro", nome: "Feixe forte", dano: 15, velocidade: 34, raio: 16, cor: "#b4f0ff", brilho: "#5ac8ff", tipoMarca: "raio" },
+  destino:  { tipo: "aliado", nome: "Destinobôs", quantidade: 2, vidaAliado: 30, dano: 5, tiroAliado: 3, duracao: 10, nomeAliado: "DESTINOBÔ" },
+  hulk:     { tipo: "area", nome: "Pisão Sísmico", dano: 11, raio: 250, alvo: "si", empurrao: 18, cor: "#5ac850" },
+  wolverine:{ tipo: "soco", nome: "Corte em X", dano: 19, velocidade: 38, empurrao: 12 },
+  aranha:   { tipo: "soco", nome: "Balanço de Teia", dano: 17, velocidade: 36, empurrao: 16 },
+  venom:    { tipo: "soco", nome: "Mordida", dano: 15, velocidade: 34, roubo: 0.4 },
+  thor:     { tipo: "area", nome: "Chamado do Trovão", dano: 15, raio: 190, alvo: "inimigo", cor: "#aad2ff", tipoMarca: "raio" },
+  loki:     { tipo: "aliado", nome: "Ilusão", quantidade: 2, vidaAliado: 25, dano: 6, duracao: 8, nomeAliado: "ILUSÃO" },
+  capitao:  { tipo: "soco", nome: "Investida com Escudo", dano: 12, velocidade: 34, empurrao: 22 },
+  caveira:  { tipo: "area", nome: "Granada", dano: 20, raio: 200, alvo: "inimigo", cratera: true, cor: "#ffb060" },
+  superman: { tipo: "tiro", nome: "Visão de Calor", dano: 18, velocidade: 36, raio: 15, cor: "#ff5a3c", brilho: "#ff8a5a", tipoMarca: "raio" },
+  darkseid: { tipo: "aliado", nome: "Parademônios", quantidade: 2, vidaAliado: 40, dano: 6, duracao: 10, nomeAliado: "PARADEMÔNIO" },
+};
+// descricao do especial de um lutador, para quem rouba/copia golpe
+function bbBaseEspecialDe(foe) {
+  const ch = foe && foe.ch;
+  if (ch && ch.__base && ch.__base.especialGolpe) return { ...ch.__base.especialGolpe };
+  const fonte = ch && ch.__bb ? ch.__bb.special
+    : Object.keys(typeof CHARS !== "undefined" ? CHARS : {}).find(k => CHARS[k] === ch);
+  if (fonte && BB_ESPECIAIS_ROUBAVEIS[fonte]) return { ...BB_ESPECIAIS_ROUBAVEIS[fonte] };
+  // desconhecido: rajada perseguidora generica (o padrao do toque manual)
+  return { tipo: "perseguidor", nome: "Especial roubado", dano: 16, quantidade: 3, abertura: 0.36, curva: 0.03, velocidade: 26, raio: 14 };
+}
 function bbBaseErro(msg) { throw new Error("[base de personagem] " + msg); }
 function bbBaseGolpe(cfg, slot) {
   if (!cfg || typeof cfg !== "object") bbBaseErro(`falta o objeto "${slot}" (ex.: ${slot}: { tipo: "tiro", nome: "Meu Golpe", dano: 7 }).`);
@@ -90,11 +129,14 @@ function bbBasePassivas(cfg) {
 
 // ---------- rosto simples por descricao ----------
 // olhos: bravos | redondos | lentes | fechados | brilhantes | vermelhos
-//        (fundo preto, pupila vermelha)
-// boca:  sorriso | sorriso_lado | reta | dentes | aberta | presas
-// detalhe (na cor secundaria): nenhum | cabelo | faixa | mascara | capuz |
-//         chifres | orelhas | antenas | estrela | espinhos
-// detalhe2 + corDetalhe2: segunda peca por cima (ex.: cabelo_espetado)
+//        (fundo preto, pupila vermelha) | amendoados (femininos, cilios
+//        curtos; iris na cor de rosto.corOlhos)
+// boca:  sorriso | sorriso_lado | reta | dentes | aberta | presas | batom
+// detalhe (na cor secundaria): nenhum | cabelo | cabelo_longo (volumoso,
+//        descendo dos lados) | faixa | mascara | capuz | chifres | orelhas |
+//        antenas | estrela | espinhos
+// detalhe2 + corDetalhe2: segunda peca por cima (cabelo_espetado |
+//        faixa_mecha: faixa na corDetalhe2 com mecha branca no meio)
 // Tambem aceita rosto como funcao (d, P, q, cores) para desenho livre.
 function bbBaseFace(rosto, cor, sec) {
   const det = sec || bbBaseDetail(cor);
@@ -118,12 +160,24 @@ function bbBaseFace(rosto, cor, sec) {
     } else if (detalhe === "mascara") {
       d.chord(b(-64, -82, 64, 14), 180, 360, det);
       d.rect(b(-64, -20, 64, -8), det);
+    } else if (detalhe === "cabelo_longo") {
+      // topo + laterais descendo ate o queixo (padrao heroina de cabelo solto)
+      d.chord(b(-58, -94, 58, 25), 180, 360, det);
+      for (const sx of [-1, 1])
+        d.polygon([P(sx * 56, -32), P(sx * 54, 31), P(sx * 43, 40), P(sx * 40, 9), P(sx * 43, -13), P(sx * 40, -29)], det);
     } else if (detalhe === "estrela") {
       const pts = []; for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, rr = k % 2 ? 8 : 19; pts.push(P(cos(a) * rr, -40 + sin(a) * rr)); }
       d.polygon(pts, det, bbBaseShade(det, 0.7), 1);
     }
     if (detalhe2 === "cabelo_espetado") {
       d.polygon([P(-50, -34), P(-46, -52), P(-30, -42), P(-20, -56), P(-6, -44), P(6, -58), P(18, -44), P(32, -54), P(42, -42), P(50, -50), P(50, -34)], det2);
+    } else if (detalhe2 === "faixa_mecha") {
+      // faixa na testa (corDetalhe2) com mecha branca caindo no meio;
+      // laterais do cabelo por cima das pontas da faixa
+      d.rect(b(-52, -34, 52, -22), det2);
+      for (const sx of [-1, 1])
+        d.polygon([P(sx * 56, -36), P(sx * 54, 31), P(sx * 43, 40), P(sx * 41, -5), P(sx * 45, -27)], det);
+      d.polygon([P(-14, -60), P(0, -68), P(14, -60), P(8, -24), P(0, -32), P(-8, -24)], [245, 245, 248]);
     }
     // olhos
     for (const sx of [-1, 1]) {
@@ -141,6 +195,13 @@ function bbBaseFace(rosto, cor, sec) {
         d.ellipse(b(sx * 22 - 11, -24, sx * 22 + 11, 2), det);
         d.ellipse(b(sx * 22 - 5, -16, sx * 22 + 5, -4), [255, 255, 255]);
         d.polygon([P(sx * 36, -34), P(sx * 10, -27), P(sx * 10, -21), P(sx * 34, -25)], escuro);
+      } else if (olhos === "amendoados") {
+        const iris = rosto.corOlhos ? bbBaseCor(rosto.corOlhos, det) : det;
+        d.polygon([P(sx * 8, -6), P(sx * 22, -17), P(sx * 39, -13), P(sx * 37, 2), P(sx * 22, 6), P(sx * 9, 2)], [255, 255, 255]);
+        d.ellipse(b(sx * 24 - 7, -12, sx * 24 + 7, 3), iris);
+        for (const [lx, ly] of [[37, -12], [32, -16]])
+          d.line([P(sx * lx, ly), P(sx * (lx + 3), ly - 3)], [40, 26, 18], Lq(q, 3));
+        d.line([P(sx * 11, -20), P(sx * 24, -23), P(sx * 36, -19)], bbBaseShade(det, 0.85), Lq(q, 3));
       } else if (olhos === "redondos") {
         d.ellipse(b(sx * 22 - 12, -26, sx * 22 + 12, 4), [255, 255, 255]);
         d.ellipse(b(sx * 22 - 5.5, -16, sx * 22 + 5.5, -4), escuro);
@@ -152,7 +213,8 @@ function bbBaseFace(rosto, cor, sec) {
       }
     }
     // boca
-    if (boca === "sorriso_lado") d.line([P(-13, 24), P(4, 29), P(15, 21)], [120, 70, 45], Lq(q, 4));
+    if (boca === "batom") d.arc(b(-16, 14, 16, 38), 20, 160, [185, 40, 70], Lq(q, 4));
+    else if (boca === "sorriso_lado") d.line([P(-13, 24), P(4, 29), P(15, 21)], [120, 70, 45], Lq(q, 4));
     else if (boca === "reta") d.line([P(-14, 26), P(14, 26)], escuro, Lq(q, 5));
     else if (boca === "aberta") { d.ellipse(b(-17, 12, 17, 42), [90, 20, 25]); d.ellipse(b(-10, 28, 10, 40), [200, 80, 90]); }
     else if (boca === "dentes" || boca === "presas") {
@@ -230,9 +292,11 @@ function criarPersonagem(cfg) {
     return atan2(tg.y - oy, tg.x - ox);
   }
   // dano aplicado de verdade -> efeitos que dependem dele (roubo, lentidao, empurrao)
-  function posDano(E, me, alvo, dd, golpe, ang) {
+  // corpo=true: golpe corpo a corpo (soco, contato, toque) -> passiva dreno_contato
+  function posDano(E, me, alvo, dd, golpe, ang, corpo = false) {
     if (!dd || !alvo || alvo.dead) return;
     if (golpe.roubo) E.heal(me, dd * golpe.roubo);
+    if (corpo) { const stc = estado(me); if (stc && stc.stats) stc.stats.corpo++; for (const p of passivas) if (p.tipo === "dreno_contato") E.heal(me, p.valor ?? 1); }
     if (golpe.lentidao && alvo.main) alvo.slow = max(alvo.slow, golpe.lentidao * E.FPS);
     if (golpe.empurrao && alvo.main && !alvo.frozen && ang != null) {
       alvo.vx += cos(ang) * golpe.empurrao; alvo.vy += sin(ang) * golpe.empurrao;
@@ -319,6 +383,69 @@ function criarPersonagem(cfg) {
     }
     E.ev(golpe.som || "summon", me.x);
   }
+  // ---------- agarrar (roubo_especial e absorcao) ----------
+  // Segura o inimigo principal colado ao lado; solta com arremesso opcional.
+  function soltar(E, me, arremesso) {
+    const st = estado(me), foe = st.agarrado;
+    st.agarrado = null; st.agarrarAte = 0; st.absorcao = null;
+    if (!foe || foe.dead) return;
+    foe.held = false;
+    if (arremesso && E.end_f === null) {
+      const dir = foe.x < E.W / 2 ? -1 : 1; // arremessa na parede mais perto
+      foe.vx = dir * (arremesso.velocidade ?? 34); foe.vy = arremesso.subida ?? -14;
+      if (arremesso.dano) {
+        const dd = E.damage(foe, arremesso.dano, foe.x, foe.y, COLOR, ["path", E.histOf(me), COLOR]);
+        if (dd) E.float_text(foe, `-${round(dd)}`, bbBaseTint(cor, 0.45));
+      }
+      if (arremesso.texto) E.float_text(me, arremesso.texto, COLOR);
+      E.shake = max(E.shake, 10); E.ev("punch", foe.x);
+    }
+  }
+  // toque que acertou: dano + cura + agarra + guarda o especial roubado
+  function aplicarToque(E, me, foe, golpe, mult) {
+    const st = estado(me);
+    const dd = E.damage(foe, (golpe.dano ?? 10) * mult, foe.x, foe.y, COLOR, ["path", E.histOf(me), COLOR]);
+    if (dd) E.float_text(foe, `-${round(dd)}`, bbBaseTint(cor, 0.45));
+    E.heal(me, (golpe.cura ?? golpe.dano ?? 10) * mult);
+    posDano(E, me, foe, dd, golpe, null, true);
+    E.burst(foe.x, foe.y, 24, COLOR, 4, 14, 18);
+    E.rings.push([foe.x, foe.y, 20, 12, 14, bbBaseTint(cor, 0.5)]);
+    E.shake = max(E.shake, 8); E.ev(golpe.som || "roubou", foe.x);
+    // rouba o especial: uso unico, automatico apos "usarApos" s (dentro da
+    // "validade"), com "fracaoDano" do dano original
+    st.roubado = {
+      golpe: bbBaseEspecialDe(foe),
+      usarEm: E.f + round((golpe.usarApos ?? 2) * E.FPS),
+      expiraEm: E.f + round((golpe.validade ?? 8) * E.FPS),
+      fracao: golpe.fracaoDano ?? 0.7, texto: golpe.textoUso || "ESPECIAL ROUBADO!",
+    };
+    st.stats.toques++;
+    E.float_text(me, golpe.textoRoubo || "ROUBOU O ESPECIAL!", COLOR);
+    if ((golpe.agarrar ?? 0.8) > 0 && !foe.dead && E.end_f === null) {
+      foe.held = true; st.agarrado = foe;
+      st.agarrarAte = E.f + round((golpe.agarrar ?? 0.8) * E.FPS);
+      st.soltarCom = { velocidade: golpe.soltarVelocidade ?? 22, subida: -8 };
+    }
+  }
+  // absorcao: agarra drenando por "duracao" s e arremessa no fim.
+  // Com tamanhoExtra: 0 na ULT ela nao cresce (so aura/brilho de ULT).
+  function iniciarAbsorcao(E, me, golpe, mult) {
+    const st = estado(me), foe = E.foe_of(me);
+    const dur = golpe.duracao ?? 3;
+    me.god = max(me.god, round(dur * E.FPS)); me.r = GOD_R;
+    foe.held = true; st.agarrado = foe;
+    st.agarrarAte = E.f + round(dur * E.FPS);
+    st.absorcao = { golpe, mult, proxDreno: E.f + round(0.5 * E.FPS) };
+    st.soltarCom = {
+      dano: (golpe.arremessoDano ?? 10) * mult,
+      velocidade: golpe.arremessoVelocidade ?? 34, subida: -14,
+      texto: golpe.textoArremesso || "ARREMESSO!",
+    };
+    st.stats.absorcoes++;
+    E.burst(me.x, me.y, 45, ultCol, 4, 16, 22);
+    E.rings.push([me.x, me.y, me.r, 14, 20, ultCol]);
+    E.shake = max(E.shake, 14); E.ev(golpe.som || "absorcao", me.x);
+  }
   // executa um golpe de qualquer slot; mult = clone/furia do motor
   function executar(E, me, golpe, mult = 1, ox, oy, slot = "especial") {
     const pad = (normal, outro) => slot === "normal" ? normal : outro;
@@ -375,6 +502,17 @@ function criarPersonagem(cfg) {
         break;
       }
       case "aliado": invocar(E, me, { quantidade: pad(1, 2), vidaAliado: pad(30, 45), duracao: pad(6, 10), dano: pad(5, 6), ...golpe }, mult); break;
+      case "roubo_especial": {
+        // avanca voando no inimigo; o toque vale ao encostar (janela curta)
+        const foe = E.foe_of(me);
+        E.launch(me, atan2(foe.y - me.y, foe.x - me.x), golpe.velocidade ?? 36);
+        me.dash = max(me.dash, 16);
+        st.toqueAte = E.f + round((golpe.duracao ?? 0.6) * E.FPS);
+        st.toqueGolpe = golpe; st.toqueMult = mult;
+        E.ev(golpe.som || "dash", me.x);
+        break;
+      }
+      case "absorcao": iniciarAbsorcao(E, me, golpe, mult); break;
       case "transformacao": { // so via ult_start
         me.god = round((golpe.duracao ?? 10) * E.FPS); me.r = GOD_R;
         st.efeitoProx = E.f + round((golpe.efeito?.intervalo ?? 1) * E.FPS);
@@ -398,13 +536,21 @@ function criarPersonagem(cfg) {
       `ULT: ${ult.nome}`,
     ],
     ULT_NAME: ult.nome.toUpperCase(), ULT_COL: ultCol, GOD_R,
-    __base: { id, nome, tamanho, cor, corSecundaria: sec, normal: normal.nome, especial: especial.nome, ult: ult.nome, passivas: passivas.map(p => p.nome) },
+    __base: {
+      id, nome, tamanho, cor, corSecundaria: sec, normal: normal.nome, especial: especial.nome, ult: ult.nome,
+      passivas: passivas.map(p => p.nome),
+      // descricoes completas: quem rouba/copia especial executa a de verdade
+      normalGolpe: normal, especialGolpe: especial, ultGolpe: ult,
+    },
     sprite(E, me, ang) { return spriteDe(ang, me.god > 0 ? GOD_R : me.base_r, me.god > 0); },
     setup(E, me) {
       me.st = {
         base: {
           proxEspecial: E.f + round((especial.atrasoInicial ?? max(2, cdEspecial - 2)) * E.FPS),
           socoAte: 0, socoGolpe: null, socoMult: 1, socoAcertou: new Set(),
+          toqueAte: 0, toqueGolpe: null, toqueMult: 1,
+          agarrado: null, agarrarAte: 0, absorcao: null, soltarCom: null, roubado: null,
+          stats: { toques: 0, roubosUsados: 0, absorcoes: 0, corpo: 0 },
           ultAte: 0, efeitoProx: Infinity,
           escudoProx: E.f + 5 * E.FPS, escudoNivel: 0, fila: [],
         },
@@ -446,21 +592,30 @@ function criarPersonagem(cfg) {
         },
       };
     },
-    basic(E, me, ox, oy, mult = 1) { executar(E, me, normal, mult, ox, oy, "normal"); },
+    basic(E, me, ox, oy, mult = 1) {
+      if (estado(me).agarrado) return; // agarrando: sem golpe normal no meio
+      executar(E, me, normal, mult, ox, oy, "normal");
+    },
     ult_start(E, me) {
       const st = estado(me);
       if (ult.tipo === "transformacao") executar(E, me, ult, 1, null, null, "ult");
       else {
         st.ultAte = E.f + round((ult.duracao ?? 3) * E.FPS);
         executar(E, me, ult, 1, null, null, "ult");
-        E.burst(me.x, me.y, 45, ultCol, 4, 16, 22);
-        E.rings.push([me.x, me.y, me.r, 20, 22, ultCol]);
-        E.shake = max(E.shake, 14);
+        if (ult.tipo !== "absorcao") { // absorcao ja faz o proprio efeito
+          E.burst(me.x, me.y, 45, ultCol, 4, 16, 22);
+          E.rings.push([me.x, me.y, me.r, 20, 22, ultCol]);
+          E.shake = max(E.shake, 14);
+        }
       }
     },
-    ult_end(E, me) { E.burst(me.x, me.y, 26, ultCol, 3, 10, 16); },
+    ult_end(E, me) {
+      const st = estado(me);
+      if (st.absorcao) soltar(E, me, st.soltarCom); // garante o arremesso
+      E.burst(me.x, me.y, 26, ultCol, 3, 10, 16);
+    },
     ult_active(E, me) { return me.god > 0 || E.f < estado(me).ultAte || estado(me).fila.length > 0; },
-    busy(E, me) { return E.f < estado(me).socoAte - 6; },
+    busy(E, me) { const st = estado(me); return E.f < st.socoAte - 6 || !!st.agarrado; },
     dodge(E, me) {
       const p = passivas.find(p => p.tipo === "desvio");
       if (!p || E.rng.random() >= (p.chance ?? 0.15)) return false;
@@ -491,7 +646,7 @@ function criarPersonagem(cfg) {
         if (!E.try_dodge(foe, "base_soco")) {
           const dd = E.damage(foe, (g.dano ?? 12) * st.socoMult, mx, my, COLOR, ["path", E.histOf(me), COLOR]);
           if (dd) E.float_text(foe, `-${round(dd)}`, bbBaseTint(cor, 0.45));
-          posDano(E, me, foe, dd, { empurrao: 16, ...g }, atan2(ny, nx));
+          posDano(E, me, foe, dd, { empurrao: 16, ...g }, atan2(ny, nx), true);
           E.rings.push([mx, my, 20, 12, 14, bbBaseTint(cor, 0.5)]);
           E.shake = max(E.shake, 8); E.ev("punch", mx);
         }
@@ -501,10 +656,49 @@ function criarPersonagem(cfg) {
       if (me.hitcd) return; me.hitcd = 15;
       const dd = E.damage(foe, cfg.socoContato ?? 4, mx, my, COLOR, ["path", E.histOf(me), COLOR]);
       if (dd) E.float_text(foe, `-${round(dd)}`, bbBaseTint(cor, 0.45));
+      posDano(E, me, foe, dd, {}, null, true);
       E.ev("punch", mx);
     },
     update(E, me) {
       const st = estado(me), f = E.f;
+      // agarrando alguem (toque ou absorcao): mantem colado, drena, solta
+      if (st.agarrado) {
+        const foe = st.agarrado;
+        if (foe.dead || me.dead || E.end_f !== null) soltar(E, me, null);
+        else {
+          foe.held = true;
+          foe.x = clamp(me.x + me.r + foe.r * 0.55, E.AX0 + foe.r, E.AX1 - foe.r);
+          foe.y = clamp(me.y, E.AY0 + foe.r, E.AY1 - foe.r);
+          foe.vx = foe.vy = 0;
+          if (st.absorcao && f >= st.absorcao.proxDreno) {
+            st.absorcao.proxDreno = f + round(0.5 * E.FPS);
+            const g = st.absorcao.golpe, tick = (g.drenoPorSegundo ?? 4) / 2 * st.absorcao.mult;
+            const dd = E.damage(foe, tick, foe.x, foe.y, COLOR, ["path", E.histOf(me), COLOR]);
+            E.heal(me, tick);
+            if (dd) E.float_text(foe, `-${round(dd)}`, bbBaseTint(cor, 0.45));
+            E.burst(foe.x, foe.y, 10, ultCol, 2, 8, 14);
+          }
+          if (f >= st.agarrarAte) soltar(E, me, st.soltarCom);
+        }
+      }
+      // toque em andamento: vale ao encostar no inimigo principal
+      if (f < st.toqueAte && E.end_f === null && !me.dead && !st.agarrado) {
+        const foe = E.foe_of(me);
+        if (f % 2 === 0) E.parts.push([me.x + E.rng.uniform(-me.r, me.r) * 0.6, me.y + E.rng.uniform(-me.r, me.r) * 0.6, -me.vx * 0.15, -me.vy * 0.15, 12, COLOR]);
+        if (!foe.dead && !foe.held && hypot(foe.x - me.x, foe.y - me.y) <= me.r + foe.r + (st.toqueGolpe.alcance ?? 10)) {
+          st.toqueAte = 0;
+          if (!E.try_dodge(foe, "base_toque")) aplicarToque(E, me, foe, st.toqueGolpe, st.toqueMult);
+        }
+      }
+      // especial roubado: uso unico automatico, expira se passar da validade
+      if (st.roubado && E.end_f === null && !me.dead) {
+        if (f > st.roubado.expiraEm) st.roubado = null;
+        else if (f >= st.roubado.usarEm && !me.frozen && !me.held && !st.agarrado) {
+          const r = st.roubado; st.roubado = null; st.stats.roubosUsados++;
+          E.float_text(me, r.texto, COLOR); E.ev("roubou", me.x);
+          executar(E, me, bbBaseGolpe(r.golpe, "especial"), r.fracao, null, null, "especial");
+        }
+      }
       // tiros em sequencia (um por um, mirando de novo a cada tiro)
       while (st.fila.length && f >= st.fila[0].frame && E.end_f === null && !me.dead) {
         const item = st.fila.shift();
@@ -518,7 +712,7 @@ function criarPersonagem(cfg) {
       }
       // especial no cooldown
       if (f >= st.proxEspecial && E.end_f === null && !me.dead) {
-        if (me.frozen || me.held) st.proxEspecial = f + 15;
+        if (me.frozen || me.held || st.agarrado) st.proxEspecial = f + 15;
         else { executar(E, me, especial, 1, null, null, "especial"); st.proxEspecial = f + round(cdEspecial * E.FPS); }
       }
       // soco em andamento: acerta quem encostar (inclusive ajudantes)
@@ -531,7 +725,7 @@ function criarPersonagem(cfg) {
           const g = st.socoGolpe;
           const dd = E.damage(u, (g.dano ?? 12) * st.socoMult, u.x, u.y, COLOR, ["path", E.histOf(me), COLOR]);
           if (u.main && dd) E.float_text(u, `-${round(dd)}`, bbBaseTint(cor, 0.45));
-          posDano(E, me, u, dd, { empurrao: 16, ...g }, atan2(u.y - me.y, u.x - me.x));
+          posDano(E, me, u, dd, { empurrao: 16, ...g }, atan2(u.y - me.y, u.x - me.x), true);
           E.rings.push([u.x, u.y, 20, 12, 14, bbBaseTint(cor, 0.5)]);
           E.shake = max(E.shake, 8); E.ev("punch", u.x);
         }
@@ -580,7 +774,11 @@ function criarPersonagem(cfg) {
         E.parts.push([E.rng.uniform(150, E.W - 150), E.AY1 - 40, E.rng.uniform(-2, 2), E.rng.uniform(-14, -6), 34, E.rng.choice(C.BOOM_COLS)]);
     },
     draw_win: raysWin(COLOR),
-    end(E, me) { const st = estado(me); st.socoAte = 0; st.efeitoProx = Infinity; st.fila = []; },
+    end(E, me) {
+      const st = estado(me);
+      soltar(E, me, null);
+      st.socoAte = 0; st.toqueAte = 0; st.roubado = null; st.efeitoProx = Infinity; st.fila = [];
+    },
   };
   return C;
 }
@@ -596,4 +794,4 @@ function registrarPersonagem(cfg) {
   if (!window.BB_EXTRAS.includes(id)) window.BB_EXTRAS.push(id);
   return C;
 }
-window.BBBase = { criarPersonagem, registrarPersonagem };
+window.BBBase = { criarPersonagem, registrarPersonagem, ESPECIAIS_ROUBAVEIS: BB_ESPECIAIS_ROUBAVEIS };

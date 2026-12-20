@@ -66,10 +66,10 @@ entrar de verdade, registre do mesmo jeito num arquivo carregado pelo
 
 | Peça | Opções |
 |---|---|
-| `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes`, `vermelhos` (fundo preto, pupila vermelha) |
-| `boca` | `sorriso`, `sorriso_lado`, `reta`, `dentes`, `aberta`, `presas` |
-| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos` |
-| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado` |
+| `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes`, `vermelhos` (fundo preto, pupila vermelha), `amendoados` (femininos, cílios curtos; íris em `rosto.corOlhos`) |
+| `boca` | `sorriso`, `sorriso_lado`, `reta`, `dentes`, `aberta`, `presas`, `batom` |
+| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `cabelo_longo` (volumoso, descendo dos lados), `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos` |
+| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado`, `faixa_mecha` (faixa na `corDetalhe2` com mecha branca no meio) |
 
 Chifres, orelhas e antenas nascem atrás da bolinha, presos na curva do corpo.
 Mantenha o desenho simples: uma ou duas marcas fortes reconhecem o personagem
@@ -93,6 +93,8 @@ tabela. Sem parâmetro, vale o padrão equilibrado da escala do elenco
 | `lentidao` | tiro gelado que deixa o alvo lento; com `raio` grande vira área | `dano` (4), `lentidao` (1.6s), `raio` |
 | `aliado` | invoca ajudante(s) que perseguem e batem | `quantidade` (2), `vidaAliado` (45), `dano` do soco (6), `duracao` (10s), `tiroAliado` (dano do tiro dele), `maxAliados` (4) |
 | `transformacao` | **só na ULT**: forma maior temporária | `duracao` (10s), `tamanhoExtra` (22), `danoExtra` (0.5), `resistencia`, `cor`, `efeito` (outro golpe repetido) + `intervalo` |
+| `roubo_especial` | avança voando; ao encostar, causa dano, cura, **agarra** o inimigo e **rouba o especial dele** para usar uma vez | `dano` (10), `cura` (= dano), `cooldown`, `velocidade` (36), `agarrar` (0,8s), `fracaoDano` (0,7), `usarApos` (2s), `validade` (8s) |
+| `absorcao` | agarra o inimigo drenando vida e arremessa na parede no fim (pensado para ULT) | `duracao` (3s), `drenoPorSegundo` (4), `arremessoDano` (10), `tamanhoExtra: 0` = não fica maior |
 
 Modificadores que combinam com qualquer golpe de dano:
 
@@ -104,6 +106,16 @@ Modificadores que combinam com qualquer golpe de dano:
 - `sequencia: 0.33` — os tiros saem um por um, a cada 0,33s, mirando de novo
   a cada tiro; `ultimoDano`/`ultimoEmpurrao` deixam o último mais forte
   (é assim que funciona a ULT Royal Flush do Gambit, em `personagem-gambit.js`).
+
+Sobre o `roubo_especial`: o especial roubado é o de verdade quando o inimigo
+foi criado nesta base (a descrição dele é executada com a `fracaoDano`); para
+o elenco feito à mão e personagens do criador visual, a base guarda a
+representação de cada especial em `BB_ESPECIAIS_ROUBAVEIS` (dentro de
+`base-personagem.js`) — personagem novo feito à mão entra com uma linha lá.
+O uso é automático `usarApos` segundos depois do toque (dentro da
+`validade`); enquanto agarra alguém, o personagem não usa golpe normal nem
+especial. Exemplo completo: `personagem-vampira.js`, publicada no elenco
+jogável do site.
 
 Cuidado com golpe defensivo como **normal**: `cura`, `escudo` e `aliado`
 rodam a cada 2s, então use valores pequenos (a base já reduz os padrões
@@ -124,6 +136,7 @@ nesse slot e limita ajudantes ativos a 4), senão a luta não acaba.
 | `carga_ult` | a ULT carrega mais rápido ao causar dano | `bonus` (0.12) |
 | `sorte` | chance de o tiro virar crítico dourado | `chance` (0.15), `multiplicador` (2) |
 | `velocidade` | anda um pouco mais rápido que o padrão | `extra` (0.08 = +8%) |
+| `dreno_contato` | cura um valor fixo a cada golpe corpo a corpo que acerta (soco, contato, toque) | `valor` (1) |
 
 ## 5. Testar e equilibrar
 
