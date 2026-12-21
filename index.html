@@ -87,7 +87,36 @@ details#creator summary span{color:var(--acc)}
 .cr-item-btns{display:flex;gap:8px;flex-wrap:wrap}
 .cr-io{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 .cr-io label.btn{display:inline-flex;align-items:center}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+details#tournament{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:14px}
+details#tournament summary{font-weight:900;font-size:18px;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.28em}
+details#tournament summary span{color:var(--acc)}
+.tr-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tr-pick{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:900;color:var(--dim)}
+.tr-pick select{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 8px;font-weight:700;color:var(--ink)}
+.tr-pick select:disabled{opacity:.55}
+.tr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tr-actions .btn{flex:1;min-width:128px}
+.tr-actions .btn:disabled{opacity:.4;cursor:not-allowed}
+#tr-start{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.tr-round{font-weight:900;font-size:15px;margin:16px 0 8px;color:var(--acc)}
+.tr-match{background:#1d2030;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.tr-match.now{border-color:var(--acc)}
+.tr-fighter{display:flex;align-items:center;gap:10px;padding:3px 0;font-weight:900}
+.tr-fighter canvas{width:40px;height:40px;flex:none}
+.tr-fighter .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.tr-fighter.lost{opacity:.38}
+.tr-fighter.won .nm{color:var(--acc)}
+.tr-fighter .tag{font-size:11px;color:var(--dim);font-weight:700;white-space:nowrap}
+.tr-meta{color:var(--dim);font-size:13px;margin:6px 0 0}
+.tr-match .tr-actions{margin-top:10px}
+.tr-champ{position:relative;overflow:hidden;text-align:center;background:color-mix(in srgb,var(--acc) 16%,#1d2030);border:2px solid var(--acc);border-radius:16px;padding:18px 12px;margin-top:16px}
+.tr-champ .trophy{font-size:52px;line-height:1}
+.tr-champ canvas{width:110px;height:110px}
+.tr-champ .who{font-weight:900;font-size:26px;margin:4px 0 0;color:var(--acc);overflow-wrap:anywhere}
+.tr-champ .sub2{color:var(--dim);font-weight:700;margin:2px 0 0}
+.tr-confetti{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;opacity:.9;animation:tr-fall 2.6s linear infinite}
+@keyframes tr-fall{to{transform:translateY(340px) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.tr-confetti{display:none}}
 </style>
 </head>
 <body>
@@ -121,6 +150,21 @@ details#creator summary span{color:var(--acc)}
     <p class="note" id="balnote">Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%.</p>
   </div>
   <button class="go" id="go" type="button">LUTAR</button>
+
+  <details id="tournament">
+    <summary>Torneio <span>chave de 8</span></summary>
+    <p class="note" id="tr-status" role="status">Monte as 8 vagas (espelho liberado, criados do criador entram) ou sorteie, e comece: quartas, semifinais e final, lutas 1x1 normais. O torneio fica salvo neste navegador — pode recarregar e continuar de onde parou.</p>
+    <div class="tr-picks" id="tr-picks"></div>
+    <div class="tr-actions">
+      <button class="btn" id="tr-random" type="button">Sortear 8</button>
+      <button class="btn" id="tr-start" type="button">Começar torneio</button>
+    </div>
+    <div class="tr-actions">
+      <button class="btn" id="tr-simall" type="button">Simular torneio todo</button>
+      <button class="btn" id="tr-reset" type="button">Zerar torneio</button>
+    </div>
+    <div id="tr-bracket"></div>
+  </details>
 
   <details id="creator">
     <summary>Criar <span>personagem</span></summary>
@@ -176,7 +220,7 @@ details#creator summary span{color:var(--acc)}
 <section id="arena" aria-label="Luta">
   <canvas id="cv" width="1080" height="1920"></canvas>
   <div id="load">Preparando a luta…</div>
-  <div id="end"><p id="endtxt"></p><div class="row"><button class="btn" id="again" type="button">Revanche</button><button class="btn" id="next" type="button">Outra seed</button><button class="btn" id="back2" type="button">Trocar</button></div></div>
+  <div id="end"><p id="endtxt"></p><div class="row"><button class="btn" id="again" type="button">Revanche</button><button class="btn" id="next" type="button">Outra seed</button><button class="btn" id="back2" type="button">Trocar</button><button class="btn" id="tourback" type="button" hidden>Voltar à chave</button></div></div>
   <div class="bar">
     <button class="btn" id="back" type="button">Voltar</button>
     <button class="btn" id="pause" type="button" aria-pressed="false">Pausar</button>
@@ -184,17 +228,18 @@ details#creator summary span{color:var(--acc)}
     <button class="btn" id="mute" type="button" aria-pressed="false">Som</button>
   </div>
 </section>
-<script src="core.js?v=14"></script>
-<script src="sprites.js?v=14"></script>
-<script src="engine.js?v=14"></script>
-<script src="draw.js?v=14"></script>
-<script src="chars.js?v=14"></script>
-<script src="audio.js?v=14"></script>
-<script src="creator.js?v=14"></script>
-<script src="base-personagem.js?v=14"></script>
-<script src="personagem-gambit.js?v=14"></script>
-<script src="personagem-vampira.js?v=14"></script>
-<script src="personagem-exemplo.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="core.js?v=15"></script>
+<script src="sprites.js?v=15"></script>
+<script src="engine.js?v=15"></script>
+<script src="draw.js?v=15"></script>
+<script src="chars.js?v=15"></script>
+<script src="audio.js?v=15"></script>
+<script src="creator.js?v=15"></script>
+<script src="base-personagem.js?v=15"></script>
+<script src="personagem-gambit.js?v=15"></script>
+<script src="personagem-vampira.js?v=15"></script>
+<script src="personagem-exemplo.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="torneio.js?v=15"></script>
 </body>
 </html>
