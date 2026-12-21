@@ -23,9 +23,9 @@ registrarPersonagem({
   // laco dourado perseguidor: enrola no inimigo, segura um instante e
   // arremessa pra longe (dano extra se ele bater na parede)
   especial: {
-    tipo: "laco", nome: "Laço da Verdade", dano: 9.5, cooldown: 6,
-    velocidade: 31, raio: 21, curva: 0.055,
-    enrolar: 0.55, arremessar: 38, danoParede: 5,
+    tipo: "laco", nome: "Laço da Verdade", dano: 8.5, cooldown: 6.5,
+    velocidade: 36, raio: 24, curva: 0.04,
+    enrolar: 0.55, arremessar: 38, danoParede: 4,
   },
   // onda de braceletes: explosao dourada ao redor empurrando todo mundo
   ult: {
@@ -37,5 +37,5 @@ registrarPersonagem({
     { tipo: "escudo_periodico", nome: "Braceletes", aCadaVida: 0.25, golpes: 2, duracao: 3 },
   ],
   socoContato: 6,
-  ficha: ["Espada de Themyscira · 2s", "Laço da Verdade · 6s", "Passiva: Amazona", "ULT: Fúria de Themyscira"],
+  ficha: ["Espada de Themyscira · 2s", "Laço da Verdade · 6,5s", "Passiva: Amazona", "ULT: Fúria de Themyscira"],
 });

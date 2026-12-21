@@ -18,8 +18,8 @@ registrarPersonagem({
   },
   // dois tiros rapidos a cada 2s
   normal: {
-    tipo: "tiro", nome: "Tiros Duplos", dano: 4, quantidade: 2, abertura: 0.16,
-    velocidade: 34, raio: 11, cor: "#ffd75a", brilho: "#ff9a3c",
+    tipo: "tiro", nome: "Tiros Duplos", dano: 3.4, quantidade: 2, abertura: 0.13,
+    velocidade: 47, raio: 9, desenho: "bala", cor: "#ffd75a", brilho: "#ff9a3c",
   },
   // some e reaparece atras do inimigo com a katana
   especial: {
@@ -28,8 +28,8 @@ registrarPersonagem({
   },
   // rajada de balas perseguidoras uma por uma
   ult: {
-    tipo: "perseguidor", nome: "Chuva de Balas", dano: 5, quantidade: 7,
-    sequencia: 0.22, velocidade: 33, raio: 11, curva: 0.07,
+    tipo: "perseguidor", nome: "Chuva de Balas", dano: 4.4, quantidade: 7,
+    sequencia: 0.22, velocidade: 45, raio: 9, curva: 0.055, desenho: "bala",
     cor: "#ffd75a", brilho: "#ff9a3c",
   },
   // regenera sem parar, identidade dele

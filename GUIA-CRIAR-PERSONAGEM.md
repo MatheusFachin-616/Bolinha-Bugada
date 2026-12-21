@@ -117,6 +117,13 @@ Modificadores que combinam com qualquer golpe de dano:
 - `empurrao: 14` — joga o alvo para longe ao acertar.
 - `desenho: "carta"` — o tiro vira uma carta branca girando, com naipe na cor
   do golpe (dourada quando a passiva `sorte` acerta).
+- `desenho: "bala"` — o tiro vira bala de verdade: traçante fino e luminoso
+  na direção do voo, clarão na saída da arma e faíscas no impacto (é assim
+  que funcionam os Tiros Duplos e a Chuva de Balas do Deadpool). Combine
+  com `velocidade` alta (45+) e `raio` pequeno (9).
+- O `laco` persegue o lutador principal (ajudante/clone não rouba o laço),
+  antecipando o movimento dele, com a corda desenhada da mão até o laço; e
+  enrola mesmo se o escudo do alvo bloquear o dano.
 - `carrega: 0.45` — aviso antes de o golpe sair (placas acendendo, anel
   fechando); vale para qualquer golpe, ex. o Pulso Atômico do Godzilla.
 - `veneno: { chance: 0.6, danoPorSegundo: 4, duracao: 3 }` — ao acertar,

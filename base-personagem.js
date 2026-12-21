@@ -397,7 +397,8 @@ function criarPersonagem(cfg) {
   // dano aplicado de verdade -> efeitos que dependem dele (roubo, lentidao, empurrao)
   // corpo=true: golpe corpo a corpo (soco, contato, toque) -> passiva dreno_contato
   function posDano(E, me, alvo, dd, golpe, ang, corpo = false) {
-    if (!dd || !alvo || alvo.dead) return;
+    // laco: enrola mesmo se o escudo/resistencia zerou o dano (dd=0)
+    if ((!dd && !golpe.arremessar) || !alvo || alvo.dead) return;
     if (golpe.veneno && alvo.main && E.rng.random() < (golpe.veneno.chance ?? 0.4)) {
       const stv = estado(me);
       stv.venenos = stv.venenos.filter(v => v.alvo !== alvo);
@@ -446,12 +447,18 @@ function criarPersonagem(cfg) {
       vx: cos(ang) * vel, vy: sin(ang) * vel, team: me.team,
       col: sorte ? [255, 240, 250] : colTiro,
       glow: sorte ? [255, 210, 80] : bbBaseCor(golpe.brilho, COLOR),
-      dmg: dano, r, trail: [],
+      dmg: dano, r, trail: [], trail_n: golpe.desenho === "bala" ? 3 : golpe.desenho === "laco" ? 2 : 6,
       home: golpe.tipo === "perseguidor" || golpe.tipo === "laco" ? (golpe.curva ?? 0.09) : 0,
       kind: kindTiro, tipo: golpe.tipoMarca || (golpe.tipo === "perseguidor" ? "magia" : "tiro"),
       base: { golpe: gFinal, dono: me, sorte, ultimo, rot: E.rng.uniform(0, 6.28) },
     });
     if (sorte) E.ev("sorte", ox);
+    if (golpe.desenho === "bala") {  // clarão seco na saída da arma
+      const mx = ox + cos(ang) * (me.r * 0.95), my = oy + sin(ang) * (me.r * 0.95);
+      E.burst(mx, my, 7, [255, 205, 90], 5, 15, 7);
+      E.parts.push([mx, my, cos(ang) * 16, sin(ang) * 16, 6, [255, 240, 180]]);
+      E.rings.push([mx, my, 10, 5, 6, [255, 190, 80]]);
+    }
   }
   // sequencia: tiros um por um (ex.: ULT Royal Flush do Gambit)
   function sequenciar(E, me, golpe, mult, ox, oy) {
@@ -1066,10 +1073,35 @@ function criarPersonagem(cfg) {
       };
       // desenho/acerto dos tiros desta base (kind proprio, sem colidir)
       E.SHOT_KINDS[kindTiro] = {
-        tick(E2, s) { if (s.base.golpe.desenho === "carta") s.base.rot += 0.35; },
+        tick(E2, s) {
+          if (s.base.golpe.desenho === "carta") s.base.rot += 0.35;
+          if (s.base.golpe.desenho === "laco") {
+            // mira no lutador principal (ajudante/clone nao rouba o laco),
+            // antecipando o movimento dele: acerto confiavel
+            const dono = s.base.dono, alvo = E2.foe_of(dono);
+            if (alvo && !alvo.dead && alvo.hp > 0) {
+              const sp = hypot(s.vx, s.vy) || 1;
+              const dist = hypot(alvo.x - s.x, alvo.y - s.y);
+              const t = dist / sp;
+              const px = alvo.x + alvo.vx * t * 0.72, py = alvo.y + alvo.vy * t * 0.72;
+              const quer = atan2(py - s.y, px - s.x), atual = atan2(s.vy, s.vx);
+              const da = pmod(quer - atual + PI, TAU) - PI;
+              const giro = clamp(da, -0.16, 0.16), na = atual + giro;
+              s.vx = cos(na) * sp; s.vy = sin(na) * sp;
+            }
+          }
+        },
         draw(E2, s, ctx, dr) {
-          s.trail.forEach(([tx, ty], j) => { const rr = s.r * (0.3 + j * 0.12); dr.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], s.glow); });
-          if (s.base.golpe.desenho === "carta") {
+          if (s.base.golpe.desenho !== "bala" && s.base.golpe.desenho !== "laco")
+            s.trail.forEach(([tx, ty], j) => { const rr = s.r * (0.3 + j * 0.12); dr.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], s.glow); });
+          if (s.base.golpe.desenho === "bala") {
+            // bala: tracante fino e luminoso na direcao do voo, nucleo branco
+            const ang = atan2(s.vy, s.vx), ux = cos(ang), uy = sin(ang);
+            dr.line([[s.x - ux * 92, s.y - uy * 92], [s.x + ux * 16, s.y + uy * 16]], [255, 150, 50, 110], 13, "round");
+            dr.line([[s.x - ux * 78, s.y - uy * 78], [s.x + ux * 18, s.y + uy * 18]], [255, 205, 90], 7, "round");
+            dr.line([[s.x - ux * 46, s.y - uy * 46], [s.x + ux * 20, s.y + uy * 20]], [255, 252, 235], 3.5, "round");
+            dr.ellipse([s.x + ux * 14 - 7, s.y + uy * 14 - 7, s.x + ux * 14 + 7, s.y + uy * 14 + 7], [255, 255, 245]);
+          } else if (s.base.golpe.desenho === "carta") {
             // carta branca girando, naipe de espadas na cor do brilho
             ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.base.rot || 0);
             const w = s.r * 1.25, h = s.r * 1.8, naipe = s.base.sorte ? [200, 140, 20] : bbBaseCor(s.base.golpe.cor, COLOR);
@@ -1082,6 +1114,13 @@ function criarPersonagem(cfg) {
             if (s.base.ultimo) dr.text(0, -h - 14, "A", 20, [255, 210, 80], "mm", 4, [10, 11, 18]);
             ctx.restore();
           } else if (s.base.golpe.desenho === "laco") {
+            // corda dourada da mao dela ate o laco voando (leitura clara)
+            const dono = s.base.dono;
+            if (dono && !dono.dead) {
+              const mx = (dono.x + s.x) / 2, my = (dono.y + s.y) / 2 + 34;
+              dr.line([[dono.x, dono.y], [mx, my], [s.x, s.y]], [255, 200, 60, 190], 7, "round");
+              dr.line([[dono.x, dono.y], [mx, my], [s.x, s.y]], [255, 242, 180, 220], 3, "round");
+            }
             ctx.save(); ctx.translate(s.x, s.y); ctx.rotate((s.base.rot || 0) + E2.f * 0.3);
             dr.ellipse([-s.r - 8, -s.r - 8, s.r + 8, s.r + 8], null, [...s.glow, 90], 12);
             dr.ellipse([-s.r, -s.r, s.r, s.r], null, [255, 215, 90], 8);
@@ -1091,6 +1130,14 @@ function criarPersonagem(cfg) {
         },
         hit(E2, s, u, dd) {
           const dono = s.base.dono, golpe = s.base.golpe;
+          if (golpe.desenho === "bala") {  // impacto seco: faiscas pra tras
+            const ang = atan2(s.vy, s.vx);
+            for (let j = 0; j < 9; j++) {
+              const a = ang + PI + E2.rng.uniform(-0.9, 0.9), v = E2.rng.uniform(6, 17);
+              E2.parts.push([s.x, s.y, cos(a) * v, sin(a) * v, 11, j % 2 ? [255, 220, 130] : [255, 255, 245]]);
+            }
+            E2.rings.push([s.x, s.y, 8, 6, 7, [255, 205, 90]]);
+          }
           if (u.main && dd) E2.float_text(u, `-${round(dd)}`, bbBaseTint(s.col, 0.3));
           posDano(E2, dono, u, dd, golpe, atan2(s.vy, s.vx));
           if (golpe.areaRaio) { // explosao ao acertar

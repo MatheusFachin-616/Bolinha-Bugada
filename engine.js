@@ -141,7 +141,10 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
       if (tipo) E.eventoAgendado = { tipo, forma: null, em: round(erng.uniform(12, 28) * FPS) };
     }
   }
-  const IMPACT_LEN = 12, IMPACT_DMG = 15, CINE = 34, SWELL = 24, CELEB = 44;
+  const IMPACT_LEN = 12, IMPACT_DMG = 15, CINE = 34, CELEB = 44;
+  // modo infinito: explosao quase imediata (8 quadros) p/ o desafiante entrar
+  // sem pausa; nos outros modos o swell de 24 quadros continua igual
+  const SWELL = opts.morteRapida ? 8 : 24;
   Object.assign(E, { SWELL, CELEB, CINE, BW });
   const CRACK_SPEED = 22, BREAK_SPEED = 23.5, BREAK_CHANCE = 0.008, BREAK_MIN_T = 15 * FPS;  // calibrado: ~3% das lutas (1 em 30-40), medido em simulacao
   const BOMB_LAND = 12, BOMB_FUSE = 2 * FPS, BOMB_R = 165;
