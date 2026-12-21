@@ -162,6 +162,34 @@ details#ranking summary span{color:var(--acc)}
 .rk-name canvas{width:36px;height:36px;vertical-align:middle;margin-right:8px}
 .rk-zero{opacity:.45}
 #rk-reset:disabled{opacity:.4;cursor:not-allowed}
+
+.carousel{position:relative}
+.car-track{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:2px calc(50% - 54px);cursor:grab;touch-action:pan-x pan-y}
+.car-track::-webkit-scrollbar{display:none}
+.car-track.dragging{cursor:grabbing;scroll-snap-type:none}
+.car-item{flex:0 0 108px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 8px;border-radius:14px;border:2px solid transparent;background:#1d2030;color:var(--ink);opacity:.5;transition:opacity .18s,border-color .18s,background .18s}
+.car-item canvas{width:62px;height:62px;transition:transform .18s}
+.car-item span{font-size:12px;font-weight:900;text-align:center;line-height:1.15;min-height:28px;display:flex;align-items:center}
+.car-item[aria-pressed=true]{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,#1d2030)}
+.car-item[aria-pressed=true] canvas{transform:scale(1.14)}
+.car-item:disabled{cursor:not-allowed}
+.car-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:38px;height:58px;border-radius:12px;border:1px solid var(--line);background:rgba(21,23,34,.88);color:var(--acc);font-size:26px;font-weight:900;line-height:1;padding:0}
+.car-prev{left:0}.car-next{right:0}
+.carousel.compact .car-track{padding:2px calc(50% - 46px)}
+.carousel.compact .car-item{flex-basis:92px;padding:4px 2px 6px}
+.carousel.compact .car-item canvas{width:48px;height:48px}
+.carousel.compact .car-item span{font-size:11px;min-height:26px}
+.carousel.mini .car-track{padding:2px calc(50% - 40px)}
+.carousel.mini .car-item{flex-basis:80px;padding:4px 2px 6px}
+.carousel.mini .car-item canvas{width:44px;height:44px}
+.carousel.mini .car-item span{font-size:10px;min-height:24px}
+.carousel.mini .car-arrow{width:30px;height:48px;font-size:22px}
+#setup{padding-top:10px}
+h1{font-size:30px}
+.sub{margin-bottom:12px}
+.side{padding:10px 8px 10px;margin-bottom:8px}
+.side h2{margin-bottom:6px}
+.vs{margin:-2px 0 4px;font-size:17px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.tr-confetti{display:none}}
 </style>
 </head>
@@ -187,10 +215,7 @@ details#ranking summary span{color:var(--acc)}
     <div class="side" id="side2"><h2><span id="lab2">Lutador 3</span> <b id="name2"></b></h2><div class="grid compact" id="grid2"></div></div>
     <div class="side" id="side3"><h2><span id="lab3">Lutador 4</span> <b id="name3"></b></h2><div class="grid compact" id="grid3"></div></div>
     <div class="side" id="bossside" hidden><h2>Chefe <b>3 contra 1</b></h2>
-      <div class="row" style="margin-bottom:10px"><label for="chefe-sel">Chefe</label><select id="chefe-sel" aria-label="Escolher o chefe">
-        <option value="thanos_chefe">Thanos Chefe</option>
-        <option value="darkseid_chefe">Darkseid Chefe</option>
-      </select></div>
+      <div id="chefe-car" aria-label="Escolher o chefe"></div>
       <div class="bosspanel"><canvas id="bossicon" width="208" height="208" aria-label="Chefe"></canvas>
       <div><div class="bossname" id="bossname">Thanos Chefe</div>
       <ul id="bossdesc"><li>Orbe da Manopla que explode em área, girando o alvo</li>
@@ -325,29 +350,29 @@ details#ranking summary span{color:var(--acc)}
   </div>
 </section>
 <div id="recdone" role="status"><p id="recinfo"></p><div class="row"><button class="btn" id="recdl" type="button">Baixar vídeo</button><button class="btn" id="recshare" type="button" hidden>Compartilhar</button><button class="btn" id="recclose" type="button">Fechar</button></div></div>
-<script src="core.js?v=29"></script>
-<script src="sprites.js?v=29"></script>
-<script src="engine.js?v=29"></script>
-<script src="draw.js?v=29"></script>
-<script src="arenas.js?v=29"></script>
-<script src="chars.js?v=29"></script>
-<script src="audio.js?v=29"></script>
-<script src="creator.js?v=29"></script>
-<script src="base-personagem.js?v=29"></script>
-<script src="personagem-gambit.js?v=29"></script>
-<script src="personagem-vampira.js?v=29"></script>
-<script src="personagem-batman.js?v=29"></script>
-<script src="personagem-lanterna.js?v=29"></script>
-<script src="personagem-godzilla.js?v=29"></script>
-<script src="personagem-kong.js?v=29"></script>
-<script src="personagem-mulhermaravilha.js?v=29"></script>
-<script src="personagem-deadpool.js?v=29"></script>
-<script src="personagem-exemplo.js?v=29"></script>
-<script src="chefe.js?v=29"></script>
-<script src="eventos.js?v=29"></script>
-<script src="app.js?v=29"></script>
-<script src="torneio.js?v=29"></script>
-<script src="ranking.js?v=29"></script>
-<script src="info.js?v=29"></script>
+<script src="core.js?v=30"></script>
+<script src="sprites.js?v=30"></script>
+<script src="engine.js?v=30"></script>
+<script src="draw.js?v=30"></script>
+<script src="arenas.js?v=30"></script>
+<script src="chars.js?v=30"></script>
+<script src="audio.js?v=30"></script>
+<script src="creator.js?v=30"></script>
+<script src="base-personagem.js?v=30"></script>
+<script src="personagem-gambit.js?v=30"></script>
+<script src="personagem-vampira.js?v=30"></script>
+<script src="personagem-batman.js?v=30"></script>
+<script src="personagem-lanterna.js?v=30"></script>
+<script src="personagem-godzilla.js?v=30"></script>
+<script src="personagem-kong.js?v=30"></script>
+<script src="personagem-mulhermaravilha.js?v=30"></script>
+<script src="personagem-deadpool.js?v=30"></script>
+<script src="personagem-exemplo.js?v=30"></script>
+<script src="chefe.js?v=30"></script>
+<script src="eventos.js?v=30"></script>
+<script src="app.js?v=30"></script>
+<script src="torneio.js?v=30"></script>
+<script src="ranking.js?v=30"></script>
+<script src="info.js?v=30"></script>
 </body>
 </html>

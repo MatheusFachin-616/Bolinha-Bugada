@@ -51,29 +51,25 @@
   function buildPicks() {
     const box = $("tr-picks");
     box.innerHTML = "";
-    const opts = roster();
+    const opts = roster().map(r => r.k);
     T.picks.forEach((pick, i) => {
-      const lab = document.createElement("label");
-      lab.className = "tr-pick";
+      const wrap = document.createElement("div");
+      wrap.className = "tr-pick";
+      const lab = document.createElement("span");
       lab.textContent = "Vaga " + (i + 1);
-      const sel = document.createElement("select");
-      sel.id = "tr-pick-" + i;
-      sel.setAttribute("aria-label", "Vaga " + (i + 1) + " do torneio");
-      for (const r of opts) {
-        const o = document.createElement("option");
-        o.value = r.k; o.textContent = r.name;
-        sel.appendChild(o);
-      }
-      if (!known(pick)) {
-        const o = document.createElement("option");
-        o.value = pick; o.textContent = pick + " (removido)";
-        sel.appendChild(o);
-      }
-      sel.value = pick;
-      sel.disabled = T.started;
-      sel.addEventListener("change", () => { T.picks[i] = sel.value; save(); render(); });
-      lab.appendChild(sel);
-      box.appendChild(lab);
+      const car = document.createElement("div");
+      car.id = "tr-pick-" + i;
+      car.setAttribute("aria-label", "Vaga " + (i + 1) + " do torneio");
+      wrap.append(lab, car);
+      box.appendChild(wrap);
+      const items = opts.includes(pick) ? opts : opts.concat(pick);
+      const c = window.BBApp.carousel(car, {
+        items, mini: true, disabled: T.started,
+        get: () => T.picks[i], set: k => T.picks[i] = k,
+        label: "Vaga " + (i + 1) + " do torneio",
+        onPick: () => { save(); },
+      });
+      for (const btn of c.btns) window.BBApp.drawIcon(btn.querySelector("canvas"), btn.dataset.k, 0);
     });
   }
 

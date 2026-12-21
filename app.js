@@ -11,21 +11,111 @@
   const multCache = {};
   try { Object.assign(multCache, JSON.parse(localStorage.getItem("bb_mult") || "{}")); } catch (e) {}
 
-  // ---------- escolha ----------
+  // ---------- escolha: carrossel deslizavel (arrastar no celular, setas no desktop) ----------
+  // Um componente so p/ todos os seletores: 1x1, modo 4, chefe, torneio e infinito.
+  function makeCarousel(el, opts) {
+    const items = opts.items, get = opts.get, set = opts.set;
+    el.classList.add("carousel");
+    if (opts.compact) el.classList.add("compact");
+    if (opts.mini) el.classList.add("mini");
+    el.innerHTML = `<button class="car-arrow car-prev" type="button" aria-label="Personagem anterior">\u2039</button>` +
+      `<div class="car-track" role="group" aria-label="${opts.label || "Escolher personagem"}">` +
+      items.map(k => `<button class="car-item pick" type="button" data-k="${k}" style="--c:${CHARS[k] && CHARS[k].COLOR ? css(CHARS[k].COLOR) : "#ffcd28"}" aria-pressed="false"${opts.disabled ? " disabled" : ""}><canvas width="124" height="124"></canvas><span></span></button>`).join("") +
+      `</div><button class="car-arrow car-next" type="button" aria-label="Próximo personagem">\u203a</button>`;
+    const track = el.querySelector(".car-track");
+    const btns = [...track.children];
+    for (const btn of btns) btn.querySelector("span").textContent = nameOf(btn.dataset.k);
+    let syncing = false, scrollT = 0, drag = null, suppressClick = false;
+    const centerOf = btn => btn.offsetLeft + btn.offsetWidth / 2;
+    function sync(animate) {
+      const btn = btns.find(b => b.dataset.k === get()) || btns[0];
+      if (!btn || !track.clientWidth) return;
+      for (const b of btns) b.setAttribute("aria-pressed", String(b === btn));
+      const left = centerOf(btn) - track.clientWidth / 2;
+      if (Math.abs(track.scrollLeft - left) < 2) return;
+      syncing = true;
+      track.scrollTo({ left, behavior: animate ? "smooth" : "auto" });
+      clearTimeout(scrollT); scrollT = setTimeout(() => syncing = false, animate ? 450 : 60);
+    }
+    function pick(k, animate) {
+      if (opts.disabled) return;
+      set(k);
+      if (opts.onPick) opts.onPick(k);
+      sync(animate !== false);
+    }
+    track.addEventListener("click", e => {
+      if (suppressClick) { suppressClick = false; return; }
+      const b = e.target.closest(".car-item"); if (b) pick(b.dataset.k);
+    });
+    track.addEventListener("scroll", () => {
+      if (syncing || opts.disabled) return;
+      clearTimeout(scrollT);
+      scrollT = setTimeout(() => {
+        if (syncing || drag) return;
+        const mid = track.scrollLeft + track.clientWidth / 2;
+        let best = null, bd = 1e9;
+        for (const b of btns) { const d = Math.abs(centerOf(b) - mid); if (d < bd) { bd = d; best = b; } }
+        if (best && best.dataset.k !== get()) { set(best.dataset.k); if (opts.onPick) opts.onPick(best.dataset.k); }
+        sync(true);
+      }, 90);
+    }, { passive: true });
+    const step = dir => {
+      const i = Math.max(0, btns.findIndex(b => b.dataset.k === get()));
+      pick(btns[(i + dir + btns.length) % btns.length].dataset.k);
+    };
+    el.querySelector(".car-prev").addEventListener("click", () => step(-1));
+    el.querySelector(".car-next").addEventListener("click", () => step(1));
+    // arrastar com o mouse no desktop (no celular o deslize nativo ja funciona)
+    track.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || opts.disabled) return;
+      drag = { x: e.clientX, left: track.scrollLeft, moved: false };
+    });
+    track.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 6) { drag.moved = true; track.classList.add("dragging"); }
+      if (drag.moved) track.scrollLeft = drag.left - dx;
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      const moved = drag.moved; drag = null;
+      track.classList.remove("dragging");
+      if (moved) { suppressClick = true; track.dispatchEvent(new Event("scroll")); }
+    };
+    track.addEventListener("pointerup", endDrag);
+    track.addEventListener("pointercancel", endDrag);
+    track.addEventListener("pointerleave", endDrag);
+    // quando o seletor aparece (troca de modo, torneio aberto), centraliza o escolhido
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (track.clientWidth) sync(false); }).observe(track);
+    requestAnimationFrame(() => sync(false));
+    el._carSync = sync;
+    el._carBtns = btns;
+    return { sync, btns, track };
+  }
+  const carousels = {};  // gid -> {sync, btns, track}
   function buildGrid(gid, get, set) {
     const g = $(gid);
-    g.innerHTML = order().map(k => `<button class="pick" type="button" data-k="${k}" style="--c:${css(CHARS[k].COLOR)}" aria-pressed="false"><canvas width="112" height="112"></canvas><span></span></button>`).join("");
-    for (const btn of g.children) btn.querySelector("span").textContent = nameOf(btn.dataset.k);
-    g.onclick = e => {
-      const b = e.target.closest(".pick"); if (!b) return;
-      set(b.dataset.k); save(); refresh();
-    };
-    g._get = get;
+    g.className = gid === "gridA" || gid === "gridB" ? "" : "";
+    const side = (gid === "gridB" || gid === "grid1" || gid === "grid3") ? PI : 0;
+    carousels[gid] = makeCarousel(g, {
+      items: order(), get, set, compact: gid !== "gridA" && gid !== "gridB",
+      label: "Escolher lutador",
+      onPick: () => { save(); refresh(); },
+    });
+    g._get = get; g._side = side;
+  }
+  function buildBossCarousel() {
+    carousels.chefe = makeCarousel($("chefe-car"), {
+      items: ["thanos_chefe", "darkseid_chefe"], get: () => S.chefe, set: k => S.chefe = k,
+      compact: true, label: "Escolher o chefe",
+      onPick: () => { save(); refresh(); drawIcons(); },
+    });
   }
   function buildAllGrids() {
     buildGrid("gridA", () => S.a, k => S.a = k);
     buildGrid("gridB", () => S.b, k => S.b = k);
     for (let i = 0; i < 4; i++) buildGrid("grid" + i, () => S.picks[i], k => S.picks[i] = k);
+    buildBossCarousel();
   }
   function drawIcon(c, k, side) {
     if (!CHARS[k] || !c) return;
@@ -38,9 +128,10 @@
   }
   function drawIcons() {
     drawIcon($("bossicon"), S.chefe === "darkseid_chefe" ? "darkseid_chefe" : "thanos_chefe", PI);
-    for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick, #grid0 .pick, #grid1 .pick, #grid2 .pick, #grid3 .pick")) {
-      const gid = btn.closest(".grid").id; const side = (gid === "gridB" || gid === "grid1" || gid === "grid3") ? PI : 0;
-      drawIcon(btn.querySelector("canvas"), btn.dataset.k, side);
+    for (const gid of ["gridA", "gridB", "grid0", "grid1", "grid2", "grid3", "chefe"]) {
+      const car = carousels[gid]; if (!car) continue;
+      const side = (gid === "gridB" || gid === "grid1" || gid === "grid3" || gid === "chefe") ? PI : 0;
+      for (const btn of car.btns) drawIcon(btn.querySelector("canvas"), btn.dataset.k, side);
     }
   }
   function refresh() {
@@ -50,10 +141,7 @@
     if (!Array.isArray(S.picks) || S.picks.length !== 4) S.picks = [S.a, S.b, "gambit", "vampira"];
     S.picks = S.picks.map(k => CHARS[k] && k !== "darkseid" ? k : "aranha");
     if (!["1x1", "ffa", "2v2", "chefe", "infinito"].includes(S.mode)) S.mode = "1x1";
-    for (const gid of ["gridA", "gridB", "grid0", "grid1", "grid2", "grid3"]) {
-      const g = $(gid); if (!g._get) continue;
-      for (const btn of g.children) btn.setAttribute("aria-pressed", String(btn.dataset.k === g._get()));
-    }
+    requestAnimationFrame(() => { for (const gid in carousels) carousels[gid].sync(true); });
     $("nameA").textContent = nameOf(S.a); $("nameB").textContent = nameOf(S.b);
     for (let i = 0; i < 4; i++) {
       $("name" + i).textContent = nameOf(S.picks[i]);
@@ -63,7 +151,6 @@
     $("quad").hidden = S.mode === "1x1" || S.mode === "infinito";
     $("side3").hidden = S.mode === "chefe";
     $("bossside").hidden = S.mode !== "chefe";
-    $("chefe-sel").value = S.chefe;
     $("bossname").textContent = nameOf(S.chefe);
     $("bossdesc").innerHTML = S.chefe === "darkseid_chefe"
       ? "<li>Raio Ômega em zigue-zague perseguindo, girando o alvo</li><li>Invocação de Parademônios voadores</li><li>Passiva Puro Aço: quase não sofre lentidão nem empurrão</li><li>ULT Sanção Ômega: rajada de raios em zigue-zague</li>"
@@ -131,7 +218,6 @@
     refresh();
   }
   $("evento-sel").addEventListener("change", () => { S.evento = $("evento-sel").value; save(); refresh(); drawIcons(); });
-  $("chefe-sel").addEventListener("change", () => { S.chefe = $("chefe-sel").value; save(); refresh(); drawIcons(); });
   $("snd").addEventListener("change", () => { S.sound = $("snd").checked; save(); });
   $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
 
@@ -440,7 +526,7 @@
   window.BBApp = {
     fight(a, b) { S.a = a; S.b = b; S.mode = "1x1"; save(); refresh(); start([a, b], S.seed, "1x1"); },
     roster() { return order().map(k => ({ k, name: nameOf(k) })); },
-    nameOf, drawIcon, simulate,
+    nameOf, drawIcon, simulate, carousel: makeCarousel,
     recInfo() { return { supported: recSupported(), mime: recMime(), recording: !!REC.mr, state: REC.mr ? REC.mr.state : null, lastErr: REC.lastErr || null, file: REC.file ? { name: REC.file.name, size: REC.file.size, type: REC.file.type } : null, canvas: [cv.width, cv.height] }; },
     fightTournament(a, b, seed, backLabel, onDone) { start([a, b], seed, "1x1", { backLabel, onDone }); },
     arenaInfo() { return { escolha: S.arena, atual: P ? P.E.arenaTema : null, temas: typeof BB_ARENAS !== "undefined" ? BB_ARENAS.lista : [] }; },
