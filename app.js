@@ -5,7 +5,7 @@
   const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
   const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
-  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true };
+  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("bb_setup", JSON.stringify(S)); } catch (e) {} };
   const multCache = {};
@@ -74,7 +74,7 @@
       : S.mode === "chefe"
       ? "No modo chefe o desafio é o ajuste fixo medido do modo (vida e dano do chefe calibrados p/ o time vencer cerca de metade das lutas); o botão acima vale só pro 1x1."
       : "No modo 4 o equilíbrio é o ajuste fixo medido do modo (dano global menor pra luta durar); o botão acima vale só pro 1x1.";
-    $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance;
+    $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance; $("rec").checked = !!S.record;
   }
   buildAllGrids(); refresh();
   for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
@@ -117,9 +117,9 @@
   let P = null, raf = 0, paused = false, speed = 1, lastT = 0, acc = 0;
   // resolucao interna: no maximo 720 px de largura (o celular mostra ~400 px CSS); cai sozinha se o aparelho nao aguentar
   let QMAX = 720;
-  function sizeCanvas(cap) {
+  function sizeCanvas(cap, forceW) {
     const r = cv.getBoundingClientRect(), dpr = min(window.devicePixelRatio || 1, 2);
-    const pw = clamp(Math.round(r.width * dpr), 300, cap || QMAX); cv.width = pw; cv.height = Math.round(pw * 16 / 9);
+    const pw = forceW || clamp(Math.round(r.width * dpr), 300, cap || QMAX); cv.width = pw; cv.height = Math.round(pw * 16 / 9);
     return pw / W;
   }
   function setScale(scale) {
@@ -128,6 +128,7 @@
   // mede o tempo de desenho; se passar do limite por um tempo, baixa a resolucao (rapido no celular fraco)
   const perf = { n: 0, sum: 0, cool: 0 };
   function adapt(ms) {
+    if (REC.mr) return;  // gravando: mantem 1080x1920
     if (perf.cool > 0) { perf.cool--; return; }
     perf.sum += ms; if (++perf.n < 45) return;
     const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0;
@@ -150,6 +151,7 @@
     }
   }
   function start(names, seed, mode, opts) {
+    stopRecording();
     mode = mode || (names.length > 2 ? "ffa" : "1x1");
     cancelAnimationFrame(raf); $("end").classList.remove("on"); $("load").classList.add("on");
     const tour = !!(opts && opts.onDone);
@@ -162,12 +164,13 @@
       const mult = names.length === 2 && S.balance ? balanceFor(names[0], names[1]) : names.map(() => 1);
       const pre = simOnce(names, seed, mult, mode);
       const E = names.length > 2 ? Battle(names, seed, { mode, mult }) : Battle(names[0], names[1], seed, mult);
-      const scale = sizeCanvas(); perf.n = 0; perf.sum = 0; perf.cool = 30;
+      const scale = sizeCanvas(0, S.record ? (QMAX >= 720 ? 1080 : 720) : 0); perf.n = 0; perf.sum = 0; perf.cool = 30;
       const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null };
       warm(E);
       P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false, onDone: (opts && opts.onDone) || null, result: null };
       $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
       lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
+      if (S.record) startRecording();
     }, 30);
   }
   const SLOW_N = 20, SLOW_K = 3, ZOOM_MAX = 1.6;
@@ -229,6 +232,7 @@
     $("endtxt").textContent = msg + adj; $("end").classList.add("on");
     P.result = fightResult(E);
     if (P.onDone) $("tourback").hidden = false;
+    if (REC.mr) REC.stopT = setTimeout(stopRecording, 1300);  // rabinho com o vencedor na tela
   }
   function fightResult(E) {
     return {
@@ -250,10 +254,112 @@
     for (let i = 0; i < n; i++) { tick(i === n - 1); if (P.done) { acc = 0; break; } }
     Audio_.musicTick(P && P.phase === "fight" && !P.done && P.E.end_f === null);
   }
+
+  // ---------- gravar a luta em video vertical ----------
+  const REC = { mr: null, sess: null, int: 0, stopT: 0, tap: null, url: null, file: null, pauseStart: 0 };
+  const recSupported = () => typeof MediaRecorder !== "undefined" && !!HTMLCanvasElement.prototype.captureStream;
+  function recMime() {
+    // MP4 de verdade (H.264/AAC, toca em tudo e codifica no hardware) primeiro;
+    // "video/mp4" pelado em Chromium vira VP9/Opus pesado, entao fica depois do WebM
+    const cs = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/mp4", "video/webm"];
+    for (const c of cs) { try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
+    return "";
+  }
+  const recClock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  function recTick() {
+    if (!REC.sess) return;
+    const s = (performance.now() - REC.sess.t0) / 1000;
+    $("rectime").textContent = "Gravando " + recClock(s);
+    $("recbtn").textContent = "■ " + recClock(s);
+  }
+  function recUI(on) {
+    $("recind").classList.toggle("on", on);
+    $("recbtn").setAttribute("aria-pressed", String(on));
+    if (!on) $("recbtn").textContent = "● Gravar";
+  }
+  function recMsg(txt) {  // aviso honesto no mesmo painel do video pronto
+    $("recinfo").textContent = txt;
+    $("recdl").hidden = true; $("recshare").hidden = true;
+    $("recdone").classList.add("on");
+  }
+  function startRecording() {
+    if (REC.mr || !P || P.done) return false;
+    if (!recSupported()) { recMsg("Este navegador não suporta gravar vídeo. Tente no Chrome/Edge ou num Safari atualizado."); return false; }
+    try {
+      // sobe o canvas pra 1080x1920 de verdade durante a gravacao (o desenho e vetorial, escala limpo);
+      // aparelho que ja teve que baixar a resolucao jogando (QMAX<720) grava em 720x1280 pra nao travar
+      const recW = QMAX >= 720 ? 1080 : 720;
+      if (cv.width !== recW) { cv.width = recW; cv.height = Math.round(recW * 16 / 9); setScale(recW / W); }
+      Audio_.init(); if (Audio_.ctx && Audio_.ctx.resume) Audio_.ctx.resume().catch(() => {});
+      const stream = cv.captureStream(30);
+      if (Audio_.ctx && Audio_.master) {  // deriva o master (sons originais) pro video, sem tirar do alto-falante
+        if (!REC.tap) { REC.tap = Audio_.ctx.createMediaStreamDestination(); Audio_.master.connect(REC.tap); }
+        for (const tr of REC.tap.stream.getAudioTracks()) stream.addTrack(tr);
+      }
+      const sess = { chunks: [], mime: recMime(), names: P.names.slice(), mode: P.mode, t0: performance.now(), dur: 0, w: cv.width, h: cv.height };
+      const opts = { videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 };
+      if (sess.mime) opts.mimeType = sess.mime;
+      const mr = new MediaRecorder(stream, opts);
+      mr.ondataavailable = e => { if (e.data && e.data.size) sess.chunks.push(e.data); };
+      mr.onerror = e => { sess.err = String((e && e.error && e.error.message) || e); };
+      mr.onstop = () => recDone(sess);
+      REC.mr = mr; REC.sess = sess;
+      mr.start(1000);
+      recUI(true); recTick(); REC.int = setInterval(recTick, 250);
+      return true;
+    } catch (e) {
+      REC.mr = null; REC.sess = null; recUI(false);
+      recMsg("Não consegui começar a gravação neste navegador (" + (e && e.message || e) + ").");
+      return false;
+    }
+  }
+  function stopRecording() {
+    clearTimeout(REC.stopT); clearInterval(REC.int);
+    if (!REC.mr) return;
+    const mr = REC.mr, sess = REC.sess;
+    REC.mr = null; REC.sess = null;
+    if (sess) sess.dur = (performance.now() - sess.t0) / 1000;
+    recUI(false);
+    try { if (mr.state !== "inactive") mr.stop(); } catch (e) {}
+  }
+  const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  function recDone(sess) {
+    if (!sess.dur) sess.dur = (performance.now() - sess.t0) / 1000;
+    REC.lastErr = sess.err || null;
+    if (REC.sess === sess) { REC.mr = null; REC.sess = null; clearInterval(REC.int); clearTimeout(REC.stopT); recUI(false); }
+    if (!sess.chunks.length) { recMsg("A gravação saiu vazia — tente gravar de novo."); return; }
+    const type = sess.mime || "video/webm", ext = type.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(sess.chunks, { type });
+    const nm = sess.names.map(nameOf);
+    const vs = nm.length === 2 ? [nm[0], nm[1]]
+      : sess.mode === "2v2" ? [nm.slice(0, 2).join("-"), nm.slice(2).join("-")]
+      : sess.mode === "chefe" ? [nm.slice(0, 3).join("-"), nm[3]]
+      : [nm.join("-")];
+    const d = new Date(), p2 = n => String(n).padStart(2, "0");
+    const fname = "bolinha-bugada-" + vs.map(slug).join("-vs-") + "-" +
+      d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes()) + "." + ext;
+    REC.file = new File([blob], fname, { type });
+    if (REC.url) URL.revokeObjectURL(REC.url);
+    REC.url = URL.createObjectURL(blob);
+    const label = sess.names.map(nameOf).join(sess.names.length === 2 ? " vs " : " + ");
+    const mb = (blob.size / 1048576).toFixed(1).replace(".", ",");
+    $("recinfo").textContent = (sess.err ? "A gravação parou no meio (o aparelho não aguentou codificar) — vídeo parcial: " : "Vídeo pronto: ") +
+      `${label} · ${ext.toUpperCase()} ${sess.w}×${sess.h} · ${mb} MB · ${recClock(sess.dur)}`;
+    $("recdl").hidden = false;
+    let canShare = false;
+    try { canShare = !!(navigator.canShare && navigator.canShare({ files: [REC.file] })); } catch (e) {}
+    $("recshare").hidden = !canShare;
+    $("recdone").classList.add("on");
+    // luta ainda rolando (parou na mao): volta pra resolucao leve
+    if (P && !P.done && !REC.mr) setScale(sizeCanvas());
+  }
+
   window.BBApp = {
     fight(a, b) { S.a = a; S.b = b; S.mode = "1x1"; save(); refresh(); start([a, b], S.seed, "1x1"); },
     roster() { return order().map(k => ({ k, name: nameOf(k) })); },
     nameOf, drawIcon, simulate,
+    recInfo() { return { supported: recSupported(), mime: recMime(), recording: !!REC.mr, state: REC.mr ? REC.mr.state : null, lastErr: REC.lastErr || null, file: REC.file ? { name: REC.file.name, size: REC.file.size, type: REC.file.type } : null, canvas: [cv.width, cv.height] }; },
     fightTournament(a, b, seed, backLabel, onDone) { start([a, b], seed, "1x1", { backLabel, onDone }); },
   };
   if (typeof BBCreator !== "undefined") {
@@ -265,19 +371,42 @@
     S.seed, S.mode));
   $("again").addEventListener("click", () => start(P.names, P.seed, P.mode));
   $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.names, S.seed, P.mode); });
-  const back = () => { cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
+  const back = () => { stopRecording(); cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
   $("back").addEventListener("click", back); $("back2").addEventListener("click", back);
   $("tourback").addEventListener("click", () => {
     const cb = P && P.onDone, res = P && P.result;
     back(); if (cb && res) cb(res);
   });
-  $("pause").addEventListener("click", () => { paused = !paused; $("pause").setAttribute("aria-pressed", String(paused)); $("pause").textContent = paused ? "Seguir" : "Pausar"; });
+  $("pause").addEventListener("click", () => { paused = !paused;
+    if (REC.mr && REC.sess) { try { if (paused) { REC.mr.pause(); REC.pauseStart = performance.now(); } else { REC.mr.resume(); REC.sess.t0 += performance.now() - REC.pauseStart; } } catch (e) {} } $("pause").setAttribute("aria-pressed", String(paused)); $("pause").textContent = paused ? "Seguir" : "Pausar"; });
   $("spd").addEventListener("click", () => { speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1; $("spd").textContent = speed === 0.5 ? "0,5x" : speed + "x"; });
   $("mute").addEventListener("click", () => {
     Audio_.on = !Audio_.on; if (Audio_.on) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
     S.sound = Audio_.on; save(); $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
   });
   document.addEventListener("keydown", e => { if (!P) return; if (e.code === "Space") { e.preventDefault(); $("pause").click(); } });
+  $("rec").addEventListener("change", () => { S.record = $("rec").checked; save(); });
+  $("recbtn").addEventListener("click", () => {
+    if (REC.mr) { stopRecording(); return; }
+    if (!P || P.done) { recMsg("A luta já acabou. Ligue \u201cGravar a luta em vídeo\u201d na tela inicial e lute de novo, ou aperte ● Gravar durante a luta."); return; }
+    startRecording();
+  });
+  $("recdl").addEventListener("click", () => {
+    if (!REC.url || !REC.file) return;
+    const a = document.createElement("a"); a.href = REC.url; a.download = REC.file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $("recshare").addEventListener("click", async () => {
+    if (!REC.file) return;
+    try { await navigator.share({ files: [REC.file], title: "Bolinha Bugada" }); } catch (e) {}
+  });
+  $("recclose").addEventListener("click", () => $("recdone").classList.remove("on"));
+  if (!recSupported()) {
+    $("rec").disabled = true; $("recbtn").disabled = true;
+    $("recnote").textContent = "Este navegador não suporta gravar vídeo (MediaRecorder/captureStream). Para gravar, abra no Chrome/Edge ou num Safari atualizado.";
+  } else {
+    $("recnote").textContent += recMime().includes("mp4") ? " Neste navegador sai em MP4." : " Neste navegador sai em WebM.";
+  }
   // icones depois que a fonte carregar
   (document.fonts ? Promise.all([document.fonts.load("900 40px Inter"), document.fonts.load("600 30px Inter")]).catch(() => {}) : Promise.resolve()).then(drawIcons);
   drawIcons();
