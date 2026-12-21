@@ -23,7 +23,8 @@ class Unit {
   }
 }
 
-// Battle(a, b, seed, mult) = 1x1 classico. Battle([a,b,c,d], seed, {mode:"ffa"|"2v2", mult:[...]}) = 4 lutadores.
+// Battle(a, b, seed, mult) = 1x1 classico. Battle([a,b,c,d], seed, {mode:"ffa"|"2v2"|"chefe", mult:[...]}) = 4 lutadores.
+// No "chefe" os 3 primeiros sao o time e o 4o e o chefe gigante (vida/raio/dano de BB_CHEFE, em chefe.js).
 // team de cada lutador principal continua sendo o slot unico dele (0..3) e os bots herdam o slot do dono,
 // entao todo o codigo dos personagens (balls[s.team], u.team === me.team) segue valendo; quem decide
 // alianca e E.teams[slot] (FFA: cada um no seu grupo; 2x2: [0,0,1,1]).
@@ -34,8 +35,9 @@ function Battle(nameA, nameB, SEED, mult) {
   else names = [nameA, nameB];
   const N = names.length;
   const CH = names.map(k => CHARS[k]);
-  E.mode = N > 2 ? (opts.mode === "2v2" ? "2v2" : "ffa") : "1x1";
-  E.teams = opts.teams || (N === 2 ? [0, 1] : E.mode === "2v2" ? [0, 0, 1, 1] : names.map((_, i) => i));
+  E.mode = N > 2 ? (opts.mode === "2v2" ? "2v2" : opts.mode === "chefe" ? "chefe" : "ffa") : "1x1";
+  E.teams = opts.teams || (N === 2 ? [0, 1] : E.mode === "2v2" ? [0, 0, 1, 1] : E.mode === "chefe" ? [0, 0, 0, 1] : names.map((_, i) => i));
+  const CHEFE = E.mode === "chefe" ? (typeof BB_CHEFE !== "undefined" ? BB_CHEFE : { hp: 640, raio: 132, dano: 1 }) : null;
   E.groupOf = team => E.teams[team];
   E.names = names.slice();
   const rng = new Rng(SEED), crng = new Rng(SEED + 12345), drng = new Rng(SEED + 777);  // drng = so desenho
@@ -49,6 +51,7 @@ function Battle(nameA, nameB, SEED, mult) {
   // ajuste fino por personagem so no modo 4 (medido em centenas de lutas; 1x1 intacto)
   const MODE4_MULT = { ferro: 1.1, destino: 1.12, hulk: 0.98, wolverine: 1.02, aranha: 1.1, venom: 0.85, thor: 1.08, loki: 1.02, capitao: 0.88, caveira: 1.05, superman: 1.08, darkseid: 1.22, gambit: 1.05, vampira: 0.9 };
   const MULT = names.map((k, i) => ((mult && mult[i]) || 1.0) * (N > 2 ? (MODE4_MULT[k] || 1) : 1));
+  if (CHEFE) MULT[3] *= CHEFE.dano;
   const MAXHP = 200;
   const MODE4_DMG = 0.72;  // dano global do modo 4 (ajuste de duracao sem mexer no 1x1)
   const hook = E.hook = (b, name, ...a) => {
@@ -58,13 +61,21 @@ function Battle(nameA, nameB, SEED, mult) {
   };
   const hookd = (b, name, def, ...a) => { const v = hook(b, name, ...a); return v === undefined ? def : v; };
   const launch = E.launch = (u, ang, sp) => { u.vx = sp * cos(ang); u.vy = sp * sin(ang); };
-  const SPAWN = N > 2
+  const SPAWN = E.mode === "chefe"
+    ? [[0.2, 0.13], [0.8, 0.13], [0.5, 0.36], [0.5, 0.8]].map(([fx, fy]) => [E.AX0 + fx * (E.AX1 - E.AX0), E.AY0 + fy * (E.AY1 - E.AY0)])
+    : N > 2
     ? [[0.2, 0.15], [0.8, 0.15], [0.2, 0.85], [0.8, 0.85]].map(([fx, fy]) => [E.AX0 + fx * (E.AX1 - E.AX0), E.AY0 + fy * (E.AY1 - E.AY0)])
     : [[300, 900], [780, 1300]];
   const balls = E.balls = names.map((k, i) => {
     const u = new Unit(CH[i].NAME, CH[i].BODY, SPAWN[i][0], SPAWN[i][1], SIZES[CH[i].SIZE], MAXHP, i, true);
     u.ch = CH[i]; u.slot = i; return u;
   });
+  if (CHEFE) {  // chefe gigante turbinado: vida e raio escalados (ficha em chefe.js)
+    const boss = balls[3];
+    boss.isBoss = true; boss.base_r = boss.r = CHEFE.raio;
+    boss.hp = boss.maxhp = boss.shown = boss.trail = CHEFE.hp;
+    E.boss = boss;
+  }
   const im = balls[0], doom = balls[1];
   for (const b of balls) launch(b, rng.uniform(0, 6.28), E.BASE_SPEED);
   const bots = E.bots = [];
@@ -169,8 +180,8 @@ function Battle(nameA, nameB, SEED, mult) {
     if (E.end_f === null) {
       const att = att_;
       // carga de ULT (revisao 20/12: ULT mais cedo, ~20s; era 0.42/0.30 sem passiva)
-      if (att.ult < 100 && !ult_active(att)) att.ult = min(100, att.ult + dmg * 0.58);
-      if (u.main && u.ult < 100 && !ult_active(u)) u.ult = min(100, u.ult + dmg * 0.42);
+      if (att.ult < 100 && !ult_active(att)) att.ult = min(100, att.ult + dmg * 0.58 * (att.isBoss ? 0.45 : 1));
+      if (u.main && u.ult < 100 && !ult_active(u)) u.ult = min(100, u.ult + dmg * 0.42 * (u.isBoss ? 0.35 : 1));
     }
     if (!u.main && u.hp <= 0 && !u.dead) {
       u.dead = true; burst(u.x, u.y, 26, [170, 175, 185], 4, 12, 20); burst(u.x, u.y, 10, team_col(balls[u.team]), 3, 8, 16); ev("botdie", u.x);
@@ -379,7 +390,8 @@ function Battle(nameA, nameB, SEED, mult) {
       }
     }
     u.boost = max(0, u.boost - 1);
-    const slow_ = u.slow > 0 ? 0.55 : 1.0; if (slow_ < 1) u.slow -= 1;
+    const slow_ = u.slow > 0 ? (u.isBoss ? 0.85 : 0.55) : 1.0; if (slow_ < 1) u.slow -= 1;  // passiva do chefe: lentidao quase nao pega
+    if (u.isBoss) { const spb = hypot(u.vx, u.vy); if (spb > 16) { u.vx *= 16 / spb; u.vy *= 16 / spb; } }  // e empurrao nao arremessa o gigante
     u.x += u.vx * slow_; u.y += u.vy * slow_; let hit = false, imp = null;
     if (u.x < E.AX0 + u.r) { imp = [abs(u.vx), [E.AX0, u.y], [1, 0]]; u.x = E.AX0 + u.r; u.vx = abs(u.vx); hit = true; }
     if (u.x > E.AX1 - u.r) { imp = [abs(u.vx), [E.AX1, u.y], [-1, 0]]; u.x = E.AX1 - u.r; u.vx = -abs(u.vx); hit = true; }
@@ -489,6 +501,7 @@ function Battle(nameA, nameB, SEED, mult) {
     for (const b of balls) {
       if (b.dead) continue;
       if (b.frozen) {
+        if (b.isBoss && b.frozen > 24) b.frozen = 24;  // passiva do chefe: congelamento dura no maximo 0,8s
         b.frozen -= 1;
         if (b.frozen === 0) {
           [b.vx, b.vy] = b.saved_v; if (hypot(b.vx, b.vy) < E.BASE_SPEED) launch(b, rng.uniform(0, 6.28), E.BASE_SPEED);
@@ -569,11 +582,12 @@ function Battle(nameA, nameB, SEED, mult) {
       const dx = c.x - a.x, dy = c.y - a.y, dist = hypot(dx, dy);
       if (!(dist > 0 && dist < a.r + c.r)) continue;
       const nx = dx / dist, ny = dy / dist, ov = a.r + c.r - dist;
-      let ma = a.frozen ? 0 : 1, mc = c.frozen ? 0 : 1; if (ma + mc === 0) ma = mc = 1;
+      // peso inverso: o chefe e pesado e quase nao sai do lugar na trombada
+      let ma = a.frozen ? 0 : a.isBoss ? 0.18 : 1, mc = c.frozen ? 0 : c.isBoss ? 0.18 : 1; if (ma + mc === 0) ma = mc = 1;
       a.x -= nx * ov * ma / (ma + mc); a.y -= ny * ov * ma / (ma + mc); c.x += nx * ov * mc / (ma + mc); c.y += ny * ov * mc / (ma + mc);
-      if (!a.frozen && !c.frozen) { const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny; a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny; }
-      if (!a.frozen) { a.vx -= nx * 12; a.vy -= ny * 12; }
-      if (!c.frozen) { c.vx += nx * 12; c.vy += ny * 12; }
+      if (!a.frozen && !c.frozen && !a.isBoss && !c.isBoss) { const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny; a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny; }
+      if (!a.frozen) { const ka = a.isBoss ? 2.5 : 12; a.vx -= nx * ka; a.vy -= ny * ka; }
+      if (!c.frozen) { const kc = c.isBoss ? 2.5 : 12; c.vx += nx * kc; c.vy += ny * kc; }
       for (const b_ of [a, c]) { const sp_ = hypot(b_.vx, b_.vy); if (sp_ > E.MAX_SPEED) { b_.vx *= E.MAX_SPEED / sp_; b_.vy *= E.MAX_SPEED / sp_; } }
       burst((a.x + c.x) / 2, (a.y + c.y) / 2, 16, [255, 255, 255], 6, 16, 14); ev("bump", (a.x + c.x) / 2); E.last_bump = f;
       const mx_ = (a.x + c.x) / 2, my_ = (a.y + c.y) / 2;

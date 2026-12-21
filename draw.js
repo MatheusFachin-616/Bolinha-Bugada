@@ -42,7 +42,7 @@ function make_bg(E, scale) {
   d.rrect([AX0 - BW + 2, AY0 - BW + 2, AX1 + BW - 2, AY1 + BW - 2], 20 + BW, null, cmul(TH_BORDER, 0.55), BW);
   d.rrect([AX0 - BW + 5, AY0 - BW + 5, AX1 + BW - 5, AY1 + BW - 5], 17 + BW, null, TH_BORDER, BW - 6);
   d.rrect([AX0 - 1, AY0 - 1, AX1 + 1, AY1 + 1], 21, null, cadd(TH_BORDER, 70), 3);
-  if (E.balls.length > 2) d.text(W / 2, 58, E.mode === "2v2" ? "BOLINHA BUGADA · 2 x 2" : "BOLINHA BUGADA · TODOS CONTRA TODOS", 40, [255, 255, 255], "mm");
+  if (E.balls.length > 2) d.text(W / 2, 58, E.mode === "2v2" ? "BOLINHA BUGADA · 2 x 2" : E.mode === "chefe" ? "BOLINHA BUGADA · 3 CONTRA 1 · CHEFE" : "BOLINHA BUGADA · TODOS CONTRA TODOS", 40, [255, 255, 255], "mm");
   else { d.text(W / 2, 120, "BOLINHA BUGADA", FMED, [255, 255, 255], "mm"); draw_fichas(E, d); }
   draw_hud_static(E, d);
   return cv;
@@ -124,8 +124,63 @@ function draw_hud4(E, ctx, dr) {
     if (b.dead) { dr.line([[x + 14, y + 14], [x + 82, y + 84]], [255, 70, 50], 8); dr.line([[x + 82, y + 14], [x + 14, y + 84]], [255, 70, 50], 8); }
   });
 }
+// ---------- HUD do modo chefe: barra grande do chefe + vida/ULT dos 3 ----------
+function chefe_boxes() {
+  return { boss: { x: 36, y: 78, w: 1008, h: 104 },
+           herois: [0, 1, 2].map(i => ({ x: 36 + i * 338, y: 192, w: 330, h: 104 })) };
+}
+function draw_hud_static_chefe(E, dr) {
+  const { boss, herois } = chefe_boxes(), b = E.balls[3], tc = E.team_col(b);
+  dr.rrect([boss.x, boss.y, boss.x + boss.w, boss.y + boss.h], 16, [16, 10, 26], tc, 5);
+  dr.ellipse([boss.x + 8, boss.y + 8, boss.x + 96, boss.y + 96], tc.map(v => v / 4), tc, 4);
+  dr.text(boss.x + 112, boss.y + 27, b.name, 36, tc, "lm", 3);
+  dr.text(boss.x + boss.w - 16, boss.y + 27, "CHEFE", 26, [255, 205, 70], "rm", 3);
+  herois.forEach((box, i) => {
+    const h = E.balls[i], hc = E.team_col(h);
+    dr.rrect([box.x, box.y, box.x + box.w, box.y + box.h], 16, [10, 11, 18], hc, 4);
+    dr.ellipse([box.x + 8, box.y + 9, box.x + 88, box.y + 89], hc.map(v => v / 4), hc, 4);
+    let fz = 30; while (fz > 19 && dr.textlength(h.name, fz) > box.w - 120) fz -= 1;
+    dr.text(box.x + 100, box.y + 26, h.name, fz, hc, "lm", 3);
+  });
+}
+function hud_barra(E, dr, b, bx, by, bw, bh, grande) {
+  const f = E.f;
+  dr.rrect([bx, by, bx + bw, by + bh], 8, [48, 18, 24]);
+  const trail = clamp(b.trail / b.maxhp, 0, 1);
+  if (trail > 0) dr.rrect([bx, by, bx + bw * trail, by + bh], 8, [230, 40, 40]);
+  const frac = clamp(max(b.shown, 0) / b.maxhp, 0, 1);
+  if (frac > 0) dr.rrect([bx, by, bx + bw * frac, by + bh], 8,
+    frac < 0.3 && ((f / 6) | 0) % 2 ? [255, 70, 50] : grande ? [196, 132, 255] : [255, 205, 40]);
+  dr.text(bx + bw / 2, by + bh / 2 + 1, b.dead ? "CAIU" : `${max(0, Math.ceil(b.hp))}`, grande ? 34 : 28, [255, 255, 255], "mm", 4);
+}
+function hud_ult(E, dr, b, bx, by, bw) {
+  const f = E.f, ua = E.ult_active(b), ufrac = ua ? 1 : b.ult / 100;
+  dr.rrect([bx, by, bx + bw * 0.78, by + 14], 6, [30, 26, 50]);
+  if (ufrac > 0) dr.rrect([bx, by, bx + bw * 0.78 * ufrac, by + 14], 6,
+    ua ? [255, 140, 40] : b.ult >= 100 && ((f / 3) | 0) % 2 ? [255, 255, 255] : [90, 200, 255]);
+  dr.text(bx + bw * 0.78 + 10, by + 8, b.dead ? "" : ua ? "ATIVA!" : b.ult >= 100 ? "MAX" : `${b.ult | 0}%`, 23, [255, 200, 60], "lm", 3);
+}
+function draw_hud_chefe(E, ctx, dr) {
+  const { boss, herois } = chefe_boxes(), b = E.balls[3];
+  ctx.save(); if (b.dead) ctx.globalAlpha = 0.35;
+  paste_c(ctx, ball_spr(E, b, PI), boss.x + 52, boss.y + 52, 0.52 * R / b.r);
+  ctx.restore();
+  hud_barra(E, dr, b, boss.x + 112, boss.y + 46, boss.w - 128, 32, true);
+  hud_ult(E, dr, b, boss.x + 112, boss.y + 84, boss.w - 128);
+  if (b.dead) { dr.line([[boss.x + 16, boss.y + 16], [boss.x + 88, boss.y + 88]], [255, 70, 50], 8); dr.line([[boss.x + 88, boss.y + 16], [boss.x + 16, boss.y + 88]], [255, 70, 50], 8); }
+  herois.forEach((box, i) => {
+    const h = E.balls[i];
+    ctx.save(); if (h.dead) ctx.globalAlpha = 0.35;
+    paste_c(ctx, ball_spr(E, h, 0), box.x + 48, box.y + 49, 0.52 * R / h.r * (h.r < 60 ? 1.15 : 1));
+    ctx.restore();
+    hud_barra(E, dr, h, box.x + 100, box.y + 44, box.w - 116, 24, false);
+    hud_ult(E, dr, h, box.x + 100, box.y + 76, box.w - 116);
+    if (h.dead) { dr.line([[box.x + 14, box.y + 14], [box.x + 82, box.y + 84]], [255, 70, 50], 8); dr.line([[box.x + 82, box.y + 14], [box.x + 14, box.y + 84]], [255, 70, 50], 8); }
+  });
+}
 // partes fixas do HUD (desenhadas uma vez no fundo)
 function draw_hud_static(E, dr) {
+  if (E.mode === "chefe") return draw_hud_static_chefe(E, dr);
   if (E.balls.length > 2) return draw_hud_static4(E, dr);
   const HX0 = 150, HX1 = 488, HY0 = 236, HY1 = 282, SL = 16;
   E.balls.forEach((b, idx) => {
@@ -148,6 +203,7 @@ function draw_hud_static(E, dr) {
   dr.text(cx, cy + 2, "VS", FSM, [255, 225, 120], "mm", 3);
 }
 function draw_hud(E, ctx, dr) {
+  if (E.mode === "chefe") return draw_hud_chefe(E, ctx, dr);
   if (E.balls.length > 2) return draw_hud4(E, ctx, dr);
   const HX0 = 150, HX1 = 488, HY0 = 236, HY1 = 282, SL = 16, f = E.f;
   E.balls.forEach((b, idx) => {
@@ -581,7 +637,14 @@ function drawFrame(E, ctx, view) {
     const wx = E.win_start[0] + (cx - E.win_start[0]) * e, wy = E.win_start[1] + (cy - E.win_start[1]) * e;
     if (ph2 >= 0) E.hook(winner, "draw_win", ctx, dr, wx, wy, ph2);
     const sc = 1 + 1.15 * e + (ph2 > 0 ? 0.05 * sin(ph2 * 0.22) : 0);
-    paste_c(ctx, ball_spr(E, winner, -PI / 2 + 0.6 * sin(ph2 * 0.08)), wx, wy, sc);
+    const timeVenceu = E.mode === "chefe" && E.winnerGroup === 0;
+    if (timeVenceu) {
+      // o time inteiro comemora junto (quem caiu tambem aparece)
+      E.balls.slice(0, 3).forEach((h, i) => {
+        const hx = cx + (i - 1) * 300, hy = wy + 30 + (i === 1 ? -46 : 0) + 10 * sin(ph2 * 0.14 + i * 2.1);
+        paste_c(ctx, ball_spr(E, h, -PI / 2 + 0.5 * sin(ph2 * 0.08 + i)), hx, hy, 1.55 * R / h.r);
+      });
+    } else paste_c(ctx, ball_spr(E, winner, -PI / 2 + 0.6 * sin(ph2 * 0.08)), wx, wy, sc);
     if (ph2 >= 16) {
       const t_ = min(1, (ph2 - 16) / 8), cyc = wy - winner.r * sc - 72 - 260 * (1 - t_) ** 2;
       const pts = [[-62, 34], [-62, -18], [-32, 8], [0, -40], [32, 8], [62, -18], [62, 34]];
@@ -590,12 +653,16 @@ function drawFrame(E, ctx, view) {
     }
     if (ph2 >= 4) {
       const t_ = min(1, (ph2 - 4) / 8), e2 = 1 - (1 - t_) ** 3, by_ = cy - 330 - 260 * (1 - e2);
-      dr.rrect([cx - 230, by_ - 52, cx + 230, by_ + 52], 52, wc, [255, 255, 255], 6); dr.text(cx, by_ + 2, "VENCEDOR", FMED, [255, 255, 255], "mm");
+      const rotulo = E.mode === "chefe" ? (E.winnerGroup === 0 ? "O TIME VENCEU!" : "O CHEFE VENCEU!") : "VENCEDOR";
+      const larg = max(230, dr.textlength(rotulo, FMED) / 2 + 44);
+      dr.rrect([cx - larg, by_ - 52, cx + larg, by_ + 52], 52, wc, [255, 255, 255], 6); dr.text(cx, by_ + 2, rotulo, FMED, [255, 255, 255], "mm");
     }
     if (ph2 >= 8) {
       const t_ = ph2 - 8; const s_ = t_ < 6 ? 1 + 2.2 * (1 - t_ / 6) ** 2 : 1 + 0.08 * Math.exp(-(t_ - 6) / 6) * cos((t_ - 6) * 0.9);
-      let base = 140; while (dr.textlength(winner.name, base) > 960) base -= 4;
-      dr.text(cx, cy + 250, winner.name, base * s_, wc, "mm", 10);
+      const nomeWin = E.mode === "chefe" && E.winnerGroup === 0
+        ? E.balls.slice(0, 3).map(h => h.name).join(" + ") : winner.name;
+      let base = 140; while (dr.textlength(nomeWin, base) > 960) base -= 4;
+      dr.text(cx, cy + 250, nomeWin, base * s_, wc, "mm", 10);
     }
   }
   if (E.end_f !== null && f - E.end_f >= E.CELEB) E.hook(E.winner, "draw_win_fx", ctx, dr, f - E.end_f - E.CELEB);
@@ -660,6 +727,32 @@ function drawIntro(E, ctx, view, t) {
   ctx.fillStyle = css(E.TH.TH_BG); ctx.fillRect(0, 0, W, H); ctx.translate(jx, jy);
   ctx.drawImage(view.bg, 0, 0, W, H); draw_hud(E, ctx, dr);
   for (const b of E.balls) { const o = E.foe_of(b); paste_c(ctx, ball_spr(E, b, atan2(o.y - b.y, o.x - b.x)), b.x, b.y); }
+  if (E.mode === "chefe") {
+    const out_kc = max(0, (t - (INTRO - 9)) / 9);
+    ctx.fillStyle = `rgba(0,0,0,${0.55 * (1 - out_kc)})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+    const cyc = (E.arena.y0 + E.arena.y1) / 2, kc = min(1, t / 10), ec = 1 - (1 - kc) ** 3;
+    dr.text(W / 2, cyc - 620, "3 CONTRA 1 · CHEFE", 72, [255, 225, 120], "mm", 8);
+    E.balls.slice(0, 3).forEach((h, i) => {
+      const cx = W / 2 + (i - 1) * 340, cyy = cyc - 360 - (1 - ec) * 500, tc = E.team_col(h);
+      dr.rrect([cx - 155, cyy - 165, cx + 155, cyy + 165], 28, tc.map(v => v / 4), tc, 6);
+      paste_c(ctx, ball_spr(E, h, 0), cx, cyy - 35, 1.05 * R / h.r);
+      let fz = 40; while (fz > 22 && dr.textlength(h.name, fz) > 290) fz -= 2;
+      dr.text(cx, cyy + 112, h.name, fz, tc, "mm", 6);
+    });
+    const boss = E.balls[3], bc = E.team_col(boss), byy = cyc + 330 + (1 - ec) * 600;
+    dr.rrect([W / 2 - 300, byy - 215, W / 2 + 300, byy + 215], 32, bc.map(v => v / 4), [255, 205, 70], 7);
+    paste_c(ctx, ball_spr(E, boss, PI), W / 2, byy - 42, 0.92 * R / boss.r * 1.9);
+    let fb = 64; while (fb > 30 && dr.textlength(boss.name, fb) > 560) fb -= 2;
+    dr.text(W / 2, byy + 138, boss.name, fb, bc, "mm", 7);
+    dr.text(W / 2, byy + 188, "CHEFE · " + boss.maxhp + " DE VIDA", 30, [255, 205, 70], "mm", 4);
+    if (t >= 11 && out_kc < 1) {
+      const k2 = min(1, (t - 11) / 6), s_ = (1 + 2.2 * (1 - k2) ** 2) / 1.15;
+      dr.polygon([[W / 2, cyc - 40 - 105 * s_], [W / 2 + 96 * s_, cyc - 40], [W / 2, cyc - 40 + 105 * s_], [W / 2 - 96 * s_, cyc - 40]], [40, 30, 10], [255, 205, 60], 8);
+      dr.text(W / 2, cyc - 36, "VS", 112 * s_, [255, 225, 120], "mm", 8);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return;
+  }
   if (E.balls.length > 2) {
     const out_k4 = max(0, (t - (INTRO - 9)) / 9);
     ctx.fillStyle = `rgba(0,0,0,${0.55 * (1 - out_k4)})`; ctx.fillRect(-50, -50, W + 100, H + 100);

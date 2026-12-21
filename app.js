@@ -3,7 +3,7 @@
   const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom", "thor", "loki", "capitao", "caveira", "superman", "darkseid"];
   const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom", thor: "Thor", loki: "Loki", capitao: "Capitão América", caveira: "Caveira Vermelha", superman: "Superman", darkseid: "Darkseid" };
   const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
-  const nameOf = k => (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
+  const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
   const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
@@ -37,6 +37,7 @@
     x.drawImage(spr, S0 / 2 - sz / 2, S0 / 2 - sz / 2, sz, sz);
   }
   function drawIcons() {
+    drawIcon($("bossicon"), "thanos_chefe", PI);
     for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick, #grid0 .pick, #grid1 .pick, #grid2 .pick, #grid3 .pick")) {
       const gid = btn.closest(".grid").id; const side = (gid === "gridB" || gid === "grid1" || gid === "grid3") ? PI : 0;
       drawIcon(btn.querySelector("canvas"), btn.dataset.k, side);
@@ -47,7 +48,7 @@
     if (!CHARS[S.b]) S.b = "venom";
     if (!Array.isArray(S.picks) || S.picks.length !== 4) S.picks = [S.a, S.b, "gambit", "vampira"];
     S.picks = S.picks.map(k => CHARS[k] ? k : "aranha");
-    if (!["1x1", "ffa", "2v2"].includes(S.mode)) S.mode = "1x1";
+    if (!["1x1", "ffa", "2v2", "chefe"].includes(S.mode)) S.mode = "1x1";
     for (const gid of ["gridA", "gridB", "grid0", "grid1", "grid2", "grid3"]) {
       const g = $(gid); if (!g._get) continue;
       for (const btn of g.children) btn.setAttribute("aria-pressed", String(btn.dataset.k === g._get()));
@@ -55,24 +56,33 @@
     $("nameA").textContent = nameOf(S.a); $("nameB").textContent = nameOf(S.b);
     for (let i = 0; i < 4; i++) {
       $("name" + i).textContent = nameOf(S.picks[i]);
-      $("lab" + i).textContent = S.mode === "2v2" ? `Time ${i < 2 ? 1 : 2} · lutador ${i + 1}` : `Lutador ${i + 1}`;
+      $("lab" + i).textContent = S.mode === "chefe" ? `Time · herói ${i + 1}` : S.mode === "2v2" ? `Time ${i < 2 ? 1 : 2} · lutador ${i + 1}` : `Lutador ${i + 1}`;
     }
     $("duo").hidden = S.mode !== "1x1";
     $("quad").hidden = S.mode === "1x1";
-    for (const m of ["1x1", "ffa", "2v2"]) $("mode-" + m).setAttribute("aria-pressed", String(S.mode === m));
-    $("quadnote").textContent = S.mode === "2v2"
+    $("side3").hidden = S.mode === "chefe";
+    $("bossside").hidden = S.mode !== "chefe";
+    $("rand4").textContent = S.mode === "chefe" ? "Sortear 3 heróis" : "Sortear 4 lutadores";
+    for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).setAttribute("aria-pressed", String(S.mode === m));
+    $("quadnote").textContent = S.mode === "chefe"
+      ? "Mapa maior: os 3 heróis juntos contra o Thanos Chefe gigante. O time vence se derrubar o chefe; ele vence se derrubar os três. Espelho liberado."
+      : S.mode === "2v2"
       ? "Mapa maior, times de 2 (lutadores 1+2 contra 3+4): vence o time que sobrar de pé. Espelho liberado."
       : "Mapa maior, cada um por si: o último de pé vence. Espelho liberado.";
     $("balnote").textContent = S.mode === "1x1"
       ? "Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%."
+      : S.mode === "chefe"
+      ? "No modo chefe o desafio é o ajuste fixo medido do modo (vida e dano do chefe calibrados p/ o time vencer cerca de metade das lutas); o botão acima vale só pro 1x1."
       : "No modo 4 o equilíbrio é o ajuste fixo medido do modo (dano global menor pra luta durar); o botão acima vale só pro 1x1.";
     $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance;
   }
   buildAllGrids(); refresh();
-  for (const m of ["1x1", "ffa", "2v2"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
+  for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
   $("rand4").addEventListener("click", () => {
-    const pool = order().slice(); S.picks = [];
-    for (let i = 0; i < 4; i++) S.picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    const pool = order().slice(), antes = S.picks.slice(); S.picks = [];
+    const n = S.mode === "chefe" ? 3 : 4;
+    for (let i = 0; i < n; i++) S.picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    if (n === 3) S.picks.push(antes[3] || "vampira");
     save(); refresh();
   });
   $("seed").addEventListener("input", () => { const v = parseInt($("seed").value, 10); if (v > 0) { S.seed = v; save(); } });
@@ -206,7 +216,12 @@
     P.done = true; const E = P.E;
     let msg;
     if (!E.winner) msg = "Tempo esgotado: ninguém venceu";
-    else if (E.mode === "2v2") {
+    else if (E.mode === "chefe") {
+      const mates = E.balls.slice(0, 3).map(b => b.name).join(" + ");
+      msg = E.winnerGroup === 0
+        ? `O time venceu o chefe (${mates}) em ${Math.round(E.end_f / FPS)} s`
+        : `O chefe Thanos venceu o time (${mates}) em ${Math.round(E.end_f / FPS)} s`;
+    } else if (E.mode === "2v2") {
       const mates = E.balls.filter(b => E.teams[b.slot] === E.winnerGroup).map(b => b.name).join(" + ");
       msg = `Time ${E.winnerGroup + 1} venceu (${mates}) em ${Math.round(E.end_f / FPS)} s`;
     } else msg = `${E.winner.name} venceu em ${Math.round(E.end_f / FPS)} s`;
@@ -245,7 +260,9 @@
     const prev = BBCreator.onChange;
     BBCreator.onChange = () => { if (prev) prev(); buildAllGrids(); drawIcons(); refresh(); };
   }
-  $("go").addEventListener("click", () => start(S.mode === "1x1" ? [S.a, S.b] : S.picks.slice(), S.seed, S.mode));
+  $("go").addEventListener("click", () => start(
+    S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), "thanos_chefe"] : S.picks.slice(),
+    S.seed, S.mode));
   $("again").addEventListener("click", () => start(P.names, P.seed, P.mode));
   $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.names, S.seed, P.mode); });
   const back = () => { cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
