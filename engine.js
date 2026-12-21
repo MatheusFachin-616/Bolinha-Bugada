@@ -70,8 +70,11 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     : N > 2
     ? [[0.2, 0.15], [0.8, 0.15], [0.2, 0.85], [0.8, 0.85]].map(([fx, fy]) => [E.AX0 + fx * (E.AX1 - E.AX0), E.AY0 + fy * (E.AY1 - E.AY0)])
     : [[300, 900], [780, 1300]];
+  // modo de 4: bolinhas ~18% menores (pedido 21/12) p/ a batalha ficar
+  // menos confusa; hitbox e desenho seguem o raio. 1x1 e chefe intactos.
+  const ESCALA4 = (E.mode === "ffa" || E.mode === "2v2") ? 0.82 : 1;
   const balls = E.balls = names.map((k, i) => {
-    const u = new Unit(CH[i].NAME, CH[i].BODY, SPAWN[i][0], SPAWN[i][1], SIZES[CH[i].SIZE], MAXHP, i, true);
+    const u = new Unit(CH[i].NAME, CH[i].BODY, SPAWN[i][0], SPAWN[i][1], round(SIZES[CH[i].SIZE] * ESCALA4), MAXHP, i, true);
     u.ch = CH[i]; u.slot = i; return u;
   });
   if (CHEFE) {  // chefe gigante turbinado: vida e raio escalados (ficha em chefe.js)
