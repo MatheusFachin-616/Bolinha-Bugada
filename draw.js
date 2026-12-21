@@ -277,6 +277,28 @@ function draw_icon(E, dr, kind, x, y, s) {
     dr.rect([x - 5 * k, y - 18 * k, x + 5 * k, y - 10 * k], [90, 90, 100]); dr.line([[x, y - 18 * k], [x + 8 * k, y - 26 * k]], [200, 170, 120], 3 * k + 1);
     dr.ellipse([x + 5 * k, y - 31 * k, x + 13 * k, y - 23 * k], col);
   } else if (kind === "clone") { dr.ellipse([x - 4 * k, y - 18 * k, x + 22 * k, y + 8 * k], null, col, 4 * k + 1); dr.ellipse([x - 22 * k, y - 8 * k, x + 4 * k, y + 18 * k], col); }
+  else if (kind === "ima") {  // ferradura vermelha de pontas brancas
+    dr.arc([x - 19 * k, y - 24 * k, x + 19 * k, y + 14 * k], 180, 360, [235, 60, 60], 13 * k + 1);
+    dr.rect([x - 25.5 * k, y - 6 * k, x - 12.5 * k, y + 20 * k], [235, 60, 60]); dr.rect([x + 12.5 * k, y - 6 * k, x + 25.5 * k, y + 20 * k], [235, 60, 60]);
+    dr.rect([x - 25.5 * k, y + 9 * k, x - 12.5 * k, y + 20 * k], [245, 245, 250]); dr.rect([x + 12.5 * k, y + 9 * k, x + 25.5 * k, y + 20 * k], [245, 245, 250]);
+  } else if (kind === "espelho") {  // espelho oval prateado com brilho e cabinho
+    dr.ellipse([x - 16 * k, y - 26 * k, x + 16 * k, y + 14 * k], [190, 208, 228], [245, 250, 255], 4 * k + 1);
+    dr.ellipse([x - 10 * k, y - 20 * k, x + 10 * k, y + 8 * k], [225, 238, 250]);
+    dr.line([[x - 6 * k, y + 2 * k], [x + 5 * k, y - 16 * k]], [255, 255, 255], 5 * k + 1);
+    dr.rect([x - 4 * k, y + 13 * k, x + 4 * k, y + 25 * k], [150, 165, 185]);
+  } else if (kind === "relogio") {  // bomba com relogio na frente
+    dr.ellipse([x - 20 * k, y - 14 * k, x + 20 * k, y + 26 * k], [30, 30, 36]);
+    dr.ellipse([x - 13 * k, y - 8 * k, x + 13 * k, y + 18 * k], [245, 240, 225]);
+    dr.line([[x, y + 5 * k], [x, y - 5 * k]], [30, 30, 36], 3.5 * k + 1); dr.line([[x, y + 5 * k], [x + 8 * k, y + 9 * k]], [30, 30, 36], 3.5 * k + 1);
+    dr.rect([x - 5 * k, y - 20 * k, x + 5 * k, y - 13 * k], [90, 90, 100]);
+    dr.line([[x, y - 20 * k], [x + 9 * k, y - 27 * k]], [200, 170, 120], 3 * k + 1);
+    dr.ellipse([x + 6 * k, y - 32 * k, x + 14 * k, y - 24 * k], col);
+  } else if (kind === "cogumelo") {  // chapeu vermelho de bolinhas brancas
+    dr.arc([x - 25 * k, y - 22 * k, x + 25 * k, y + 18 * k], 180, 360, [230, 50, 45]);
+    dr.rect([x - 25 * k, y - 3 * k, x + 25 * k, y + 3 * k], [230, 50, 45]);
+    for (const [dx, dy, rr] of [[-13, -13, 5], [2, -19, 6], [14, -10, 4.5]]) dr.ellipse([x + (dx - rr) * k, y + (dy - rr) * k, x + (dx + rr) * k, y + (dy + rr) * k], [255, 250, 240]);
+    dr.polygon([[x - 9 * k, y + 3 * k], [x + 9 * k, y + 3 * k], [x + 12 * k, y + 23 * k], [x - 12 * k, y + 23 * k]], [250, 235, 210]);
+  }
   const rar = (RARITY[kind] || ["comum"])[0];
   if (rar !== "comum") {
     const rc = RAR_COL[rar], rr = r + 15; dr.ellipse([x - rr, y - rr, x + rr, y + rr], null, rc, 3);
@@ -676,6 +698,18 @@ function drawFrame(E, ctx, view) {
     dr.line([[x, y - 28], [x + 12, y - 42]], [200, 170, 120], 4);
     const sr = 6 + 3 * (((f / 2) | 0) % 2); dr.ellipse([x + 12 - sr, y - 45 - sr, x + 12 + sr, y - 45 + sr], [255, 230, 120]);
   }
+  for (const tb of E.tickbombs || []) {
+    const h = tb.holder; if (!h || h.dead) continue;
+    const left = max(0, (tb.until - f) / FPS), blink = ((f / (left < 1 ? 2 : 5)) | 0) % 2;
+    dr.ellipse([h.x - 175, h.y - 175, h.x + 175, h.y + 175], null, blink ? [255, 120, 60, 90] : [255, 120, 60, 40], 3);
+    const bx2 = h.x, by2 = h.y - h.r - 52 + sin(f * 0.3) * 3;
+    dr.ellipse([bx2 - 24, by2 - 20, bx2 + 24, by2 + 28], [30, 30, 36], blink ? [255, 70, 60] : [10, 10, 12], 4);
+    dr.ellipse([bx2 - 15, by2 - 13, bx2 + 15, by2 + 17], [245, 240, 225]);
+    dr.text(bx2, by2 + 3, String(max(1, Math.ceil(left))), FSM, [200, 40, 30], "mm", 3);
+    dr.rect([bx2 - 7, by2 - 30, bx2 + 7, by2 - 19], [90, 90, 100]);
+    dr.line([[bx2, by2 - 30], [bx2 + 12, by2 - 43]], [200, 170, 120], 4);
+    const sr2 = 6 + 3 * (((f / 2) | 0) % 2); dr.ellipse([bx2 + 12 - sr2, by2 - 46 - sr2, bx2 + 12 + sr2, by2 - 46 + sr2], [255, 230, 120]);
+  }
   const order_ = E.balls.slice().sort((a, b) => ((!!E.hook(a, "on_top")) - (!!E.hook(b, "on_top"))) || (b.r - a.r));
   for (const b of order_) {
     if (b.dead || (celebrating && b === E.winner)) continue;
@@ -692,8 +726,19 @@ function drawFrame(E, ctx, view) {
       if (((f / 2) | 0) % 2) dr.ellipse([bx - b.r * s2, by - b.r * s2, bx + b.r * s2, by + b.r * s2], [255, 255, 255, 210]);
       continue;
     }
-    paste_c(ctx, spr, bx, by, sc);
-    const lvl = E.dmg_level(b); if (lvl) paste_c(ctx, damage_spr(E, b, lvl, ang), bx, by, sc);
+    const gsc = b.giant && !b.god ? b.r / b.base_r : 1;  // cogumelo: desenho cresce junto
+    paste_c(ctx, spr, bx, by, sc * gsc);
+    const lvl = E.dmg_level(b); if (lvl) paste_c(ctx, damage_spr(E, b, lvl, ang), bx, by, sc * gsc);
+    if (b.magnet && E.end_f === null) {
+      const rr = b.r + 26 + 8 * sin(f * 0.25);
+      dr.arc([bx - rr, by - rr, bx + rr, by + rr], f * 6, f * 6 + 120, [255, 110, 110, 200], 6);
+      dr.arc([bx - rr, by - rr, bx + rr, by + rr], f * 6 + 180, f * 6 + 300, [245, 245, 250, 200], 6);
+    }
+    if (b.mirror && E.end_f === null) {
+      const rr = b.r + 18;
+      dr.ellipse([bx - rr, by - rr, bx + rr, by + rr], [215, 228, 245, 45], [235, 245, 255, 220], 4);
+      dr.arc([bx - rr + 8, by - rr + 8, bx + rr - 8, by + rr - 8], 200 + f * 3, 255 + f * 3, [255, 255, 255, 230], 6);
+    }
     if (E.end_f === null) E.hook(b, "overlay", ctx, dr, bx, by);
     if (b.slow > 0 && E.end_f === null) for (let k = 0; k < 5; k++) { const a3 = k * 1.3 + b.r * 0.1; dr.line([[bx + cos(a3) * b.r * 1.05, by + sin(a3) * b.r * 1.05], [bx - cos(a3 + 0.5) * b.r * 0.9, by - sin(a3 + 0.5) * b.r * 0.9]], [235, 235, 245], 3); }
     if (b.flash > 3) dr.ellipse([bx - b.r, by - b.r, bx + b.r, by + b.r], [255, 255, 255, 210]);

@@ -4,9 +4,11 @@ const SIZES = { pequeno: 52, medio: 70, grande: 96 };
 const PU = {
   cura: ["CURA", [80, 220, 120]], parede: ["PAREDE", [220, 150, 70]], missil: ["MÍSSIL", [255, 120, 40]],
   congelar: ["CONGELAR", [120, 215, 255]], teleporte: ["TELEPORTE", [185, 105, 255]],
-  escudo: ["ESCUDO", [90, 200, 255]], furia: ["FÚRIA", [255, 70, 50]], bomba: ["BOMBA", [255, 200, 60]], clone: ["CLONE", [200, 140, 255]]
+  escudo: ["ESCUDO", [90, 200, 255]], furia: ["FÚRIA", [255, 70, 50]], bomba: ["BOMBA", [255, 200, 60]], clone: ["CLONE", [200, 140, 255]],
+  ima: ["ÍMÃ", [255, 90, 90]], espelho: ["ESPELHO", [215, 228, 245]], relogio: ["RELÓGIO", [255, 170, 60]], cogumelo: ["COGUMELO", [255, 80, 70]]
 };
-const RARITY = { cura: ["comum", 18], parede: ["comum", 16], escudo: ["comum", 16], missil: ["comum", 14], congelar: ["incomum", 10], teleporte: ["incomum", 10], furia: ["incomum", 8], bomba: ["raro", 5], clone: ["epico", 3] };
+// pesos rebalanceados em 21/12 p/ caber os 4 novos sem aumentar a frequencia (spawn segue a cada 8s)
+const RARITY = { cura: ["comum", 15], parede: ["comum", 13], escudo: ["comum", 13], missil: ["comum", 11], congelar: ["incomum", 8], teleporte: ["incomum", 8], furia: ["incomum", 7], ima: ["incomum", 7], espelho: ["incomum", 7], bomba: ["raro", 4], relogio: ["raro", 4], cogumelo: ["raro", 4], clone: ["epico", 2] };
 const RAR_COL = { comum: [175, 180, 195], incomum: [90, 220, 120], raro: [80, 160, 255], epico: [190, 100, 255] };
 const MARK_LIFE = { tiro: 1.5, onda: 1.8, corte: 2.0, magia: 1.4, teia: 2.5, raio: 2.2, explosao: 2.0 };
 const MARK_ALPHA = 0.5;
@@ -17,6 +19,7 @@ class Unit {
     this.vx = this.vy = 0; this.shown = hp; this.flash = 0; this.dead = false;
     this.boost = 0; this.frozen = 0; this.saved_v = [0, 0]; this.cool = 0;
     this.shield = 0; this.shield_until = 0; this.fury = 0; this.blocked_f = -9;
+    this.magnet = 0; this.mirror = 0; this.giant = 0;  // power-ups novos (21/12): ima, espelho, cogumelo
     this.dlevel = 0; this.trail = hp; this.dash = 0; this.ult = 0; this.god = 0; this.kind = "bot"; this.expire = null; this.hitcd = 0;
     this.slow = 0; this.st = {}; this.nomove = false; this.nocollide = false; this.frozen_spr = null; this.ch = null; this.base_r = r;
     this.ai = null; this.spr = null; this.cracks_wall = false; this.held = false; this.lift = 0;
@@ -82,6 +85,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
   const bots = E.bots = [];
   const shots = E.shots = [], missiles = E.missiles = [], parts = E.parts = [], texts = E.texts = [], walls = E.walls = [], pups = E.pups = [], events = E.events = [];
   const bombs = E.bombs = [], clones = E.clones = [], slashes = E.slashes = [];
+  const tickbombs = E.tickbombs = [];  // bomba-relogio colada num lutador
   const rings = E.rings = [], confetti = [], embers = E.embers = [], bolts_ = E.bolts_ = [], smoke = E.smoke = [];
   const shards = E.shards = [], marks = E.marks = [], cracks = E.cracks = [], scorches = E.scorches = [], craters = E.craters = [];
   E.SHOT_KINDS = {}; E.HIST = new Map();
@@ -185,6 +189,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     const att_ = (act && act.team !== undefined && E.groupOf(act.team) !== E.groupOf(u.team)) ? balls[act.team] : foe_of(u);
     dmg *= MULT[att_.team] * (N > 2 ? MODE4_DMG : 1);
     if (!att_.dead) dmg = hookd(att_, "damage_out", dmg, dmg);
+    if (att_.giant) dmg *= 1.3;  // cogumelo gigante: +30% de dano
     if (u.main) dmg = hookd(u, "damage_in", dmg, dmg);
     if (u.main && u.shield > 0 && E.end_f === null) {
       u.shield -= 1; u.blocked_f = E.f; burst(x, y, 12, [150, 230, 255], 3, 9, 14); rings.push([u.x, u.y, u.r + 20, 6, 10, [170, 235, 255]]);
@@ -196,6 +201,12 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
       E.impact_used = true; E.impact = { x, y, start: E.f + 1 }; ev("impact", x);
     }
     u.hp -= dmg; u.flash = 6; burst(x, y, u.main ? 10 : 6, col);
+    if (u.main && u.mirror > 0 && att_ !== u && !att_.dead && att_.hp > 0 && dmg >= 1 && E.end_f === null) {
+      const refl = dmg * 0.4; att_.hp -= refl; att_.flash = 6;  // espelho: devolve 40% sem recursao
+      burst(att_.x, att_.y, 8, [215, 228, 245], 3, 9, 14);
+      if (refl >= 1) float_text(att_, `-${round(refl)}`, [215, 228, 245]);
+      ev("shield_hit", att_.x);
+    }
     if (u.main && u.hp <= 0 && src !== null) {
       // trajetoria da camera lenta so no golpe que encerra a luta (sobra 1 grupo)
       const aliveGroups = new Set(balls.filter(b_ => b_.hp > 0).map(b_ => E.groupOf(b_.team)));
@@ -253,13 +264,28 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     else if (kind === "bomba") {
       const tx = clamp(o.x + rng.uniform(-50, 50), E.AX0 + 40, E.AX1 - 40), ty = clamp(o.y + rng.uniform(-50, 50), E.AY0 + 40, E.AY1 - 40);
       bombs.push({ x0: b.x, y0: b.y, tx, ty, x: b.x, y: b.y, start: E.f, team: i, path: [], h: 0 }); float_text(b, "BOMBA!", col);
+    } else if (kind === "ima") { b.magnet = 4 * FPS; float_text(b, "ÍMÃ!", col); burst(b.x, b.y, 22, col, 3, 10, 20); rings.push([b.x, b.y, b.r, 10, 14, col]); }
+    else if (kind === "espelho") { b.mirror = 6 * FPS; float_text(b, "ESPELHO!", col); burst(b.x, b.y, 22, col, 3, 10, 20); rings.push([b.x, b.y, b.r + 16, 6, 12, col]); }
+    else if (kind === "relogio") {
+      // cola no inimigo mais perto; encostar em outro lutador inimigo passa a bomba adiante
+      tickbombs.push({ holder: o, owner: i, until: E.f + 3.5 * FPS, grace: E.f + 0.8 * FPS, lastTick: 0 });
+      float_text(o, "RELÓGIO!", col); burst(o.x, o.y, 18, col, 3, 10, 18);
+    } else if (kind === "cogumelo") {
+      b.giant = 6 * FPS;
+      if (!b.god) b.r = min(150, round(b.base_r * (b.isBoss ? 1.22 : 1.45)));
+      b.x = clamp(b.x, E.AX0 + b.r, E.AX1 - b.r); b.y = clamp(b.y, E.AY0 + b.r, E.AY1 - b.r);
+      float_text(b, "GIGANTE!", col); burst(b.x, b.y, 30, col, 3, 12, 22); rings.push([b.x, b.y, b.r, 14, 16, col]); E.shake = max(E.shake, 8);
     } else if (kind === "clone") {
       const a_ = atan2(o.y - b.y, o.x - b.x) + PI;
       clones.push({ owner: b, x: b.x + cos(a_) * 120, y: b.y + sin(a_) * 120, until: E.f + 6 * FPS });
       float_text(b, "CLONE!", col); burst(b.x, b.y, 30, col, 3, 12, 22); rings.push([b.x, b.y, b.r, 12, 16, col]);
     }
-    ev("pu_" + kind, b.x);
+    // sons originais reaproveitados (audio.js intacto): ima~teleporte, espelho~escudo, relogio~bomba, cogumelo~furia
+    const SOM_PU = { ima: "pu_teleporte", espelho: "pu_escudo", relogio: "pu_bomba", cogumelo: "pu_furia" };
+    ev(SOM_PU[kind] || "pu_" + kind, b.x);
   }
+  E.apply_pu = apply_pu;  // p/ testes forcados
+  E.spawn_pu_kind = (kind, x, y) => { pups.push({ x: x ?? (E.AX0 + E.AX1) / 2, y: y ?? (E.AY0 + E.AY1) / 2, kind, born: E.f }); };
   function shield_break(u, small = false) {
     u.shield = 0;
     for (let k = 0; k < (small ? 10 : 22); k++) {
@@ -304,6 +330,57 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
       c.x += (tx - c.x) * 0.12; c.y += (ty - c.y) * 0.12;
       c.x = clamp(c.x, E.AX0 + R, E.AX1 - R); c.y = clamp(c.y, E.AY0 + R, E.AY1 - R);
       if (E.f % 3 === 0) parts.push([c.x + rng.uniform(-20, 20), c.y + rng.uniform(-20, 20), 0, -1, 12, [200, 150, 255]]);
+    }
+  }
+  function update_new_pus() {
+    for (const b of balls) {
+      if (b.magnet > 0) {
+        b.magnet -= 1;
+        if (!b.dead && b.hp > 0 && E.end_f === null) {
+          for (const u of enemies(b.team)) {
+            if (u.frozen || u.held || u.nomove) continue;
+            const dx = b.x - u.x, dy = b.y - u.y, dd = hypot(dx, dy) || 1;
+            if (dd < 580 && dd > b.r + u.r + 6) { const pull = u.isBoss ? 0.25 : 0.9; u.vx += dx / dd * pull; u.vy += dy / dd * pull; }
+          }
+          if (E.f % 4 === 0) { const a = rng.uniform(0, 6.28); parts.push([b.x + cos(a) * (b.r + 70), b.y + sin(a) * (b.r + 70), -cos(a) * 6, -sin(a) * 6, 10, [255, 120, 120]]); }
+        }
+      }
+      if (b.mirror > 0) b.mirror -= 1;
+      if (b.giant > 0) {
+        b.giant -= 1;
+        if (b.giant === 0 && !b.god && !b.dead) { b.r = b.base_r; burst(b.x, b.y, 16, [255, 120, 110], 3, 9, 16); ev("armor_off", b.x); }
+      }
+    }
+    for (const tb of tickbombs.slice()) {
+      const h = tb.holder;
+      if (E.end_f !== null || !h || h.dead || h.hp <= 0) { tickbombs.splice(tickbombs.indexOf(tb), 1); continue; }
+      const left = tb.until - E.f;
+      if (left <= 0) {
+        tickbombs.splice(tickbombs.indexOf(tb), 1);
+        const x = h.x, y = h.y; E._actor = balls[tb.owner];
+        for (const u of enemies(tb.owner)) {
+          const dd = hypot(u.x - x, u.y - y);
+          if (dd < 175 + u.r * 0.5) {
+            const dd_ = damage(u, u.main ? 18 : 60, u.x, u.y, [255, 170, 60], ["path", hist(h), [255, 170, 60]]);
+            if (u.main) float_text(u, `-${round(dd_)}`, [255, 140, 40]);
+            if (!u.frozen) { const nx = (u.x - x) / (dd || 1), ny = (u.y - y) / (dd || 1); u.vx += nx * 20; u.vy += ny * 20; }
+          }
+        }
+        burst(x, y, 55, [255, 170, 60], 4, 17, 24); burst(x, y, 26, [255, 240, 180], 3, 11, 16);
+        rings.push([x, y, 30, 20, 16, [255, 220, 140]]); craters.push(make_crater(x, y, 55));
+        E.shake = max(E.shake, 18); E.flash_a = max(E.flash_a, 0.22); ev("bomb_boom", x);
+        continue;
+      }
+      if (E.f - tb.lastTick >= (left < FPS ? 8 : 15)) { tb.lastTick = E.f; ev("bomb_tick", h.x); }
+      // passa adiante encostando num lutador de outro grupo (depois da graca inicial)
+      if (E.f >= tb.grace) for (const u of balls) {
+        if (u === h || u.dead || u.hp <= 0 || E.groupOf(u.team) === E.groupOf(h.team)) continue;
+        if (hypot(u.x - h.x, u.y - h.y) < u.r + h.r + 4) {
+          tb.holder = u; tb.grace = E.f + 0.8 * FPS;
+          float_text(u, "PASSOU!", [255, 170, 60]); burst(u.x, u.y, 14, [255, 170, 60], 3, 9, 14); ev("pu_bomba", u.x);
+          break;
+        }
+      }
     }
   }
   function shatter(b) {
@@ -560,7 +637,8 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
       }
     }
     u.boost = max(0, u.boost - 1);
-    const slow_ = u.slow > 0 ? (u.isBoss ? 0.85 : 0.55) : 1.0; if (slow_ < 1) u.slow -= 1;  // passiva do chefe: lentidao quase nao pega
+    let slow_ = u.slow > 0 ? (u.isBoss ? 0.85 : 0.55) : 1.0; if (u.slow > 0) u.slow -= 1;  // passiva do chefe: lentidao quase nao pega
+    if (u.giant) slow_ *= 0.82;  // cogumelo: gigante um pouco mais lento p/ equilibrar
     if (u.isBoss) { const spb = hypot(u.vx, u.vy); if (spb > 16) { u.vx *= 16 / spb; u.vy *= 16 / spb; } }  // e empurrao nao arremessa o gigante
     u.x += u.vx * slow_; u.y += u.vy * slow_; let hit = false, imp = null;
     if (u.x < E.AX0 + u.r) { imp = [abs(u.vx), [E.AX0, u.y], [1, 0]]; u.x = E.AX0 + u.r; u.vx = abs(u.vx); hit = true; }
@@ -597,7 +675,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
         if (aliveGroups.size > 1) {
           // eliminacao no meio da luta de 4: explode, sai de cena e a luta segue
           for (const b of fallen) {
-            b.dead = true; b.frozen = 0; b.boost = 0; b.god = 0; b.r = b.base_r; b.slow = 0; b.frozen_spr = null;
+            b.dead = true; b.frozen = 0; b.boost = 0; b.god = 0; b.r = b.base_r; b.slow = 0; b.frozen_spr = null; b.magnet = b.mirror = b.giant = 0;
             b.nomove = b.nocollide = b.held = false; b.lift = 0;
             E.eliminated.push(b);
             const cols = [b.color, ...b.ch.BOOM_COLS];
@@ -620,7 +698,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
           for (const u of bots) { u.dead = true; burst(u.x, u.y, 20, [170, 175, 185], 4, 12, 18); }
           bots.length = 0;
           for (const b_ of balls) {
-            b_.frozen = 0; b_.boost = 0; b_.god = 0; b_.r = b_.base_r; b_.slow = 0; b_.frozen_spr = null;
+            b_.frozen = 0; b_.boost = 0; b_.god = 0; b_.r = b_.base_r; b_.slow = 0; b_.frozen_spr = null; b_.magnet = b_.mirror = b_.giant = 0;
             b_.nomove = b_.nocollide = b_.held = false; b_.lift = 0;
             if (!b_._ended) { b_._ended = true; hook(b_, "end"); }
           }
@@ -761,8 +839,8 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
       let ma = a.frozen ? 0 : a.isBoss ? 0.18 : 1, mc = c.frozen ? 0 : c.isBoss ? 0.18 : 1; if (ma + mc === 0) ma = mc = 1;
       a.x -= nx * ov * ma / (ma + mc); a.y -= ny * ov * ma / (ma + mc); c.x += nx * ov * mc / (ma + mc); c.y += ny * ov * mc / (ma + mc);
       if (!a.frozen && !c.frozen && !a.isBoss && !c.isBoss) { const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny; a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny; }
-      if (!a.frozen) { const ka = a.isBoss ? 2.5 : 12; a.vx -= nx * ka; a.vy -= ny * ka; }
-      if (!c.frozen) { const kc = c.isBoss ? 2.5 : 12; c.vx += nx * kc; c.vy += ny * kc; }
+      if (!a.frozen) { const ka = a.isBoss ? 2.5 : a.giant ? 7 : c.giant ? 19 : 12; a.vx -= nx * ka; a.vy -= ny * ka; }
+      if (!c.frozen) { const kc = c.isBoss ? 2.5 : c.giant ? 7 : a.giant ? 19 : 12; c.vx += nx * kc; c.vy += ny * kc; }
       for (const b_ of [a, c]) { const sp_ = hypot(b_.vx, b_.vy); if (sp_ > E.MAX_SPEED) { b_.vx *= E.MAX_SPEED / sp_; b_.vy *= E.MAX_SPEED / sp_; } }
       burst((a.x + c.x) / 2, (a.y + c.y) / 2, 16, [255, 255, 255], 6, 16, 14); ev("bump", (a.x + c.x) / 2); E.last_bump = f;
       const mx_ = (a.x + c.x) / 2, my_ = (a.y + c.y) / 2;
@@ -791,9 +869,9 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
       if (b_.fury) { b_.fury -= 1; if (rng.random() < 0.5) parts.push([b_.x + rng.uniform(-b_.r, b_.r), b_.y + rng.uniform(-b_.r, b_.r) * 0.5, rng.uniform(-1, 1), -3, 14, [255, rng.randint(60, 160), 40]]); }
       if (b_.shield && (f >= b_.shield_until || E.end_f !== null)) shield_break(b_, true);
     }
-    update_bombs_clones();
+    update_bombs_clones(); update_new_pus();
     for (const b_ of balls) if (!b_.dead && b_.hp > 0 && E.end_f === null) hook(b_, "update");
-    for (const b_ of balls) if (b_.god && E.end_f === null) { b_.god -= 1; if (b_.god === 0) { b_.r = b_.base_r; hook(b_, "ult_end"); ev("armor_off", b_.x); } }
+    for (const b_ of balls) if (b_.god && E.end_f === null) { b_.god -= 1; if (b_.god === 0) { b_.r = b_.giant ? min(150, round(b_.base_r * (b_.isBoss ? 1.22 : 1.45))) : b_.base_r; hook(b_, "ult_end"); ev("armor_off", b_.x); } }
     for (const u of bots) { const ai = u.ai || {}; if (u.dead || E.end_f !== null || !ai.shoot) continue; u.cool -= 1; if (u.cool <= 0) u.cool = ai.shoot(E, u); }
     for (const s of shots.slice()) {
       s.trail.push([s.x, s.y]); if (s.trail.length > (s.trail_n || 6)) s.trail.shift(); (s.path = s.path || []).push([f, s.x, s.y]);
