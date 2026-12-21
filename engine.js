@@ -23,37 +23,61 @@ class Unit {
   }
 }
 
+// Battle(a, b, seed, mult) = 1x1 classico. Battle([a,b,c,d], seed, {mode:"ffa"|"2v2", mult:[...]}) = 4 lutadores.
+// team de cada lutador principal continua sendo o slot unico dele (0..3) e os bots herdam o slot do dono,
+// entao todo o codigo dos personagens (balls[s.team], u.team === me.team) segue valendo; quem decide
+// alianca e E.teams[slot] (FFA: cada um no seu grupo; 2x2: [0,0,1,1]).
 function Battle(nameA, nameB, SEED, mult) {
   const E = {};
-  const CH = [CHARS[nameA], CHARS[nameB]];
+  let names, opts = {};
+  if (Array.isArray(nameA)) { names = nameA.slice(); opts = SEED || {}; SEED = nameB; mult = opts.mult; }
+  else names = [nameA, nameB];
+  const N = names.length;
+  const CH = names.map(k => CHARS[k]);
+  E.mode = N > 2 ? (opts.mode === "2v2" ? "2v2" : "ffa") : "1x1";
+  E.teams = opts.teams || (N === 2 ? [0, 1] : E.mode === "2v2" ? [0, 0, 1, 1] : names.map((_, i) => i));
+  E.groupOf = team => E.teams[team];
+  E.names = names.slice();
   const rng = new Rng(SEED), crng = new Rng(SEED + 12345), drng = new Rng(SEED + 777);  // drng = so desenho
   Object.assign(E, { W, H, FPS, R, SEED, BASE_SPEED: 17, MAX_SPEED: 30, NDIR: 24, ULT_DUR: 10 * FPS, rng, crng, drng, Unit, CH });
-  E.AX0 = 60; E.AY0 = 420; E.AX1 = W - 60; E.AY1 = H - 260;
-  const OAX0 = 60, OAY0 = 420, OAX1 = W - 60, OAY1 = H - 260;
+  // mapa maior no modo 4: HUD compacta em cima, sem fichas embaixo (960x1240 -> 1008x1540, +30% de area)
+  E.arena = N > 2 ? { x0: 36, y0: 316, x1: W - 36, y1: H - 64 } : { x0: 60, y0: 420, x1: W - 60, y1: H - 260 };
+  E.AX0 = E.arena.x0; E.AY0 = E.arena.y0; E.AX1 = E.arena.x1; E.AY1 = E.arena.y1;
+  const OAX0 = E.arena.x0, OAY0 = E.arena.y0, OAX1 = E.arena.x1, OAY1 = E.arena.y1;
   const NAX0 = 12, NAY0 = 12, NAX1 = W - 12, NAY1 = H - 12;
   const BW = 16, WALL_HALF = 22, PU_R = 38;
-  const MULT = mult || [1.0, 1.0];
+  // ajuste fino por personagem so no modo 4 (medido em centenas de lutas; 1x1 intacto)
+  const MODE4_MULT = { ferro: 1.1, destino: 1.12, hulk: 0.98, wolverine: 1.02, aranha: 1.1, venom: 0.85, thor: 1.08, loki: 1.02, capitao: 0.88, caveira: 1.05, superman: 1.08, darkseid: 1.22, gambit: 1.05, vampira: 0.9 };
+  const MULT = names.map((k, i) => ((mult && mult[i]) || 1.0) * (N > 2 ? (MODE4_MULT[k] || 1) : 1));
   const MAXHP = 200;
+  const MODE4_DMG = 0.72;  // dano global do modo 4 (ajuste de duracao sem mexer no 1x1)
   const hook = E.hook = (b, name, ...a) => {
-    const fn = b && b.ch ? b.ch[name] : null; return fn ? fn(E, b, ...a) : undefined;
+    const fn = b && b.ch ? b.ch[name] : null; if (!fn) return undefined;
+    const prev = E._actor; E._actor = b;  // quem esta agindo (p/ creditar dano/ULT no modo 4)
+    try { return fn(E, b, ...a); } finally { E._actor = prev; }
   };
   const hookd = (b, name, def, ...a) => { const v = hook(b, name, ...a); return v === undefined ? def : v; };
   const launch = E.launch = (u, ang, sp) => { u.vx = sp * cos(ang); u.vy = sp * sin(ang); };
-  const im = new Unit(CH[0].NAME, CH[0].BODY, 300, 900, SIZES[CH[0].SIZE], MAXHP, 0, true);
-  const doom = new Unit(CH[1].NAME, CH[1].BODY, 780, 1300, SIZES[CH[1].SIZE], MAXHP, 1, true);
-  im.ch = CH[0]; doom.ch = CH[1];
-  launch(im, rng.uniform(0, 6.28), E.BASE_SPEED); launch(doom, rng.uniform(0, 6.28), E.BASE_SPEED);
-  const balls = E.balls = [im, doom], bots = E.bots = [];
+  const SPAWN = N > 2
+    ? [[0.2, 0.15], [0.8, 0.15], [0.2, 0.85], [0.8, 0.85]].map(([fx, fy]) => [E.AX0 + fx * (E.AX1 - E.AX0), E.AY0 + fy * (E.AY1 - E.AY0)])
+    : [[300, 900], [780, 1300]];
+  const balls = E.balls = names.map((k, i) => {
+    const u = new Unit(CH[i].NAME, CH[i].BODY, SPAWN[i][0], SPAWN[i][1], SIZES[CH[i].SIZE], MAXHP, i, true);
+    u.ch = CH[i]; u.slot = i; return u;
+  });
+  const im = balls[0], doom = balls[1];
+  for (const b of balls) launch(b, rng.uniform(0, 6.28), E.BASE_SPEED);
+  const bots = E.bots = [];
   const shots = E.shots = [], missiles = E.missiles = [], parts = E.parts = [], texts = E.texts = [], walls = E.walls = [], pups = E.pups = [], events = E.events = [];
   const bombs = E.bombs = [], clones = E.clones = [], slashes = E.slashes = [];
   const rings = E.rings = [], confetti = [], embers = E.embers = [], bolts_ = E.bolts_ = [], smoke = E.smoke = [];
   const shards = E.shards = [], marks = E.marks = [], cracks = E.cracks = [], scorches = E.scorches = [], craters = E.craters = [];
   E.SHOT_KINDS = {}; E.HIST = new Map();
   const PU_ONCE = new Set(["clone"]); const PU_USED = new Set(); E.last_pu = null;
-  E.THEME = new Rng(SEED * 7919).choice([0, 1]);
+  E.THEME = new Rng(SEED * 7919).choice(names.map((_, i) => i));
   const [TH_BORDER, TH_GRID, TH_FLOOR, TH_BG] = CH[E.THEME].THEME;
   E.TH = { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG };
-  E.f = 0; E.end_f = null; E.winner = null; E.loser = null; E.shake = 0; E.flash_a = 0; E.KILL = null;
+  E.f = 0; E.end_f = null; E.winner = null; E.loser = null; E.eliminated = []; E.winnerGroup = null; E.shake = 0; E.flash_a = 0; E.KILL = null;
   E.impact = null; E.impact_used = false; E.BROKEN = false; E.break_f = null; E.cine = null; E.win_start = [W / 2, H / 2];
   E.next_shot = 2.0 * FPS; E.next_pu = 8.0 * FPS; E.last_bump = 0; E.ULTLOG = []; E.timeout = false;
   const IMPACT_LEN = 12, IMPACT_DMG = 15, CINE = 34, SWELL = 24, CELEB = 44;
@@ -70,7 +94,7 @@ function Battle(nameA, nameB, SEED, mult) {
     if (txt.startsWith("-") && u.blocked_f === E.f) return;
     texts.push([u.x, u.y - u.r - 60, txt, col, 40]);
   };
-  const enemies = E.enemies = team => balls.concat(bots).filter(u => !u.dead && u.team !== team);
+  const enemies = E.enemies = team => balls.concat(bots).filter(u => !u.dead && E.groupOf(u.team) !== E.groupOf(team));
   const nearest = E.nearest = (team, x, y) => {
     let best = null, bd = 1e18; for (const u of enemies(team)) { const d = hypot(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } } return best;
   };
@@ -83,7 +107,7 @@ function Battle(nameA, nameB, SEED, mult) {
     const u = clamp(((px - x1) * dx + (py - y1) * dy) / L2, 0, 1); return [x1 + u * dx, y1 + u * dy];
   };
   const blocked = E.blocked = (x, y, r, team) => {
-    for (const w of walls) if (w.owner !== team && seg_dist(x, y, w.p1, w.p2) < r + 10) { burst(x, y, 8, [220, 150, 70], 3, 8, 12); ev("block", x); return true; }
+    for (const w of walls) if (E.groupOf(w.owner) !== E.groupOf(team) && seg_dist(x, y, w.p1, w.p2) < r + 10) { burst(x, y, 8, [220, 150, 70], 3, 8, 12); ev("block", x); return true; }
     return false;
   };
   const ray_end = E.ray_end = (x, y, a, team) => {
@@ -92,7 +116,7 @@ function Battle(nameA, nameB, SEED, mult) {
       if (d_ !== 0) { const tt = (lim - comp) / d_; if (tt > 0) best = min(best, tt); }
     }
     for (const w of walls) {
-      if (w.owner === team) continue;
+      if (E.groupOf(w.owner) === E.groupOf(team)) continue;
       const [x1, y1] = w.p1, [x2, y2] = w.p2; const ex = x2 - x1, ey = y2 - y1; const den = dx * ey - dy * ex;
       if (abs(den) < 1e-9) continue;
       const tt = ((x1 - x) * ey - (y1 - y) * ex) / den, uu = ((x1 - x) * dy - (y1 - y) * dx) / den;
@@ -108,10 +132,23 @@ function Battle(nameA, nameB, SEED, mult) {
     if (show && h_ >= 1) texts.push([u.x, u.y - u.r - 30, `+${round(h_)}`, col, 30]);
     return h_;
   };
-  const foe_of = E.foe_of = b => balls[1 - b.team];
+  // inimigo principal mais perto (no 1x1 e o outro; no modo 4, mira em quem esta perto e vivo)
+  const foe_of = E.foe_of = b => {
+    let best = null, bd = 1e18, any = null, ad = 1e18;
+    for (const u of balls) {
+      if (u === b || E.groupOf(u.team) === E.groupOf(b.team)) continue;
+      const d = hypot(u.x - b.x, u.y - b.y);
+      if (d < ad) { ad = d; any = u; }
+      if (!u.dead && u.hp > 0 && d < bd) { bd = d; best = u; }
+    }
+    return best || any || b;
+  };
   const damage = E.damage = (u, dmg, x, y, col, src = null) => {
-    const att_ = balls[1 - u.team];
-    dmg *= MULT[att_.team];
+    if (u.dead) return 0;
+    // atacante: quem esta agindo (hook/tiro/bot/bomba), senao o inimigo mais perto da vitima
+    const act = E._actor;
+    const att_ = (act && act.team !== undefined && E.groupOf(act.team) !== E.groupOf(u.team)) ? balls[act.team] : foe_of(u);
+    dmg *= MULT[att_.team] * (N > 2 ? MODE4_DMG : 1);
     if (!att_.dead) dmg = hookd(att_, "damage_out", dmg, dmg);
     if (u.main) dmg = hookd(u, "damage_in", dmg, dmg);
     if (u.main && u.shield > 0 && E.end_f === null) {
@@ -124,9 +161,13 @@ function Battle(nameA, nameB, SEED, mult) {
       E.impact_used = true; E.impact = { x, y, start: E.f + 1 }; ev("impact", x);
     }
     u.hp -= dmg; u.flash = 6; burst(x, y, u.main ? 10 : 6, col);
-    if (u.main && u.hp <= 0 && E.KILL === null && src !== null) E.KILL = src;
+    if (u.main && u.hp <= 0 && src !== null) {
+      // trajetoria da camera lenta so no golpe que encerra a luta (sobra 1 grupo)
+      const aliveGroups = new Set(balls.filter(b_ => b_.hp > 0).map(b_ => E.groupOf(b_.team)));
+      if (aliveGroups.size <= 1) E.KILL = src;
+    }
     if (E.end_f === null) {
-      const att = balls[1 - u.team];
+      const att = att_;
       // carga de ULT (revisao 20/12: ULT mais cedo, ~20s; era 0.42/0.30 sem passiva)
       if (att.ult < 100 && !ult_active(att)) att.ult = min(100, att.ult + dmg * 0.58);
       if (u.main && u.ult < 100 && !ult_active(u)) u.ult = min(100, u.ult + dmg * 0.42);
@@ -152,8 +193,8 @@ function Battle(nameA, nameB, SEED, mult) {
     E.last_pu = kind; if (PU_ONCE.has(kind)) PU_USED.add(kind);
     pups.push({ x, y, kind, born: E.f }); burst(x, y, 12, PU[kind][1], 2, 6, 14); ev("spawn", x);
   }
-  function apply_pu(i, kind) {
-    const b = balls[i], o = balls[1 - i], col = PU[kind][1];
+  function apply_pu(b, kind) {
+    const i = b.team, o = foe_of(b), col = PU[kind][1]; E._actor = b;
     if (kind === "cura") { const hh = min(30, b.maxhp - b.hp); b.hp += hh; float_text(b, `+${hh | 0}`, col); burst(b.x, b.y, 20, col, 3, 9, 22); }
     else if (kind === "parede") {
       const dx = o.x - b.x, dy = o.y - b.y, dist = hypot(dx, dy) || 1, nx = dx / dist, ny = dy / dist;
@@ -204,7 +245,7 @@ function Battle(nameA, nameB, SEED, mult) {
         if (t === BOMB_LAND) { ev("bomb_land", bm.x); burst(bm.x, bm.y, 8, [160, 160, 170], 2, 6, 12); }
       } else if (t < BOMB_LAND + BOMB_FUSE) { if ((t - BOMB_LAND) % 15 === 0) ev("bomb_tick", bm.x); }
       else {
-        const x = bm.x, y = bm.y; bombs.splice(bombs.indexOf(bm), 1);
+        const x = bm.x, y = bm.y; bombs.splice(bombs.indexOf(bm), 1); E._actor = balls[bm.team];
         for (const u of enemies(bm.team)) {
           const dd = hypot(u.x - x, u.y - y);
           if (dd < BOMB_R + u.r * 0.5) {
@@ -357,7 +398,7 @@ function Battle(nameA, nameB, SEED, mult) {
   E.step = function () {
     const f = E.f;
     if (E.end_f === null && E.cine === null) {
-      for (const b of balls) if (b.ult >= 100 && !b.frozen && !b.dead && !hookd(b, "busy", false)) {
+      for (const b of balls) if (b.ult >= 100 && !b.frozen && !b.dead && b.hp > 0 && !hookd(b, "busy", false)) {
         E.cine = { who: b, start: f, applied: false }; b.ult = 0; ev("ult", b.x); E.ULTLOG.push([(f / FPS).toFixed(1), b.name]); break;
       }
     }
@@ -367,15 +408,40 @@ function Battle(nameA, nameB, SEED, mult) {
     if (E.end_f === null && E.impact === null) simBlock(f);
     for (const u_ of balls.concat(bots)) { let h_ = E.HIST.get(u_); if (!h_) E.HIST.set(u_, h_ = []); h_.push([f, u_.x, u_.y]); if (h_.length > 60) h_.splice(0, h_.length - 60); }
     if (E.end_f === null) {
-      for (let i = 0; i < 2; i++) {
-        const b = balls[i];
-        if (b.hp <= 0) {
-          E.loser = b; E.winner = balls[1 - i]; E.end_f = f; E.zoom_c = [b.x, b.y];
+      const fallen = balls.filter(b => b.hp <= 0 && !b.dead);
+      if (fallen.length) {
+        const aliveGroups = new Set(balls.filter(b => b.hp > 0).map(b => E.groupOf(b.team)));
+        if (aliveGroups.size > 1) {
+          // eliminacao no meio da luta de 4: explode, sai de cena e a luta segue
+          for (const b of fallen) {
+            b.dead = true; b.frozen = 0; b.boost = 0; b.god = 0; b.r = b.base_r; b.slow = 0; b.frozen_spr = null;
+            b.nomove = b.nocollide = b.held = false; b.lift = 0;
+            E.eliminated.push(b);
+            const cols = [b.color, ...b.ch.BOOM_COLS];
+            for (let i = 0; i < 130; i++) { const a_ = rng.uniform(0, 6.28), v = rng.uniform(6, 26); parts.push([b.x, b.y, cos(a_) * v, sin(a_) * v, rng.randint(20, 46), rng.choice(cols)]); }
+            rings.push([b.x, b.y, R * 0.8, 30, 26, [255, 255, 255]], [b.x, b.y, R * 0.5, 22, 32, team_col(b)]);
+            for (const u of bots) if (u.team === b.team && !u.dead) { u.dead = true; burst(u.x, u.y, 20, [170, 175, 185], 4, 12, 18); }
+            for (const c of clones.slice()) if (c.owner === b) { burst(c.x, c.y, 24, [200, 140, 255], 3, 10, 18); clones.splice(clones.indexOf(c), 1); }
+            if (!b._ended) { b._ended = true; hook(b, "end"); }
+            E.shake = max(E.shake, 22); E.flash_a = max(E.flash_a, 0.5); ev("boom", b.x);
+          }
+          filterIn(bots, u => !u.dead);
+          if (E.cine && E.cine.who.dead) E.cine = null;
+        } else {
+          E.loser = fallen[fallen.length - 1];
+          const survivors = balls.filter(b => b.hp > 0);
+          E.winner = survivors.length ? survivors.reduce((a, b) => b.hp > a.hp ? b : a) : balls.find(b => E.groupOf(b.team) !== E.groupOf(E.loser.team)) || E.loser;
+          E.winnerGroup = E.groupOf(E.winner.team);
+          E.end_f = f; E.zoom_c = [E.loser.x, E.loser.y];
           shots.length = 0; missiles.length = 0; pups.length = 0; walls.length = 0; texts.length = 0;
           for (const u of bots) { u.dead = true; burst(u.x, u.y, 20, [170, 175, 185], 4, 12, 18); }
-          bots.length = 0; E.loser.frozen = E.winner.frozen = 0; E.loser.boost = E.winner.boost = 0;
-          for (const b_ of balls) { b_.god = 0; b_.r = b_.base_r; b_.slow = 0; b_.frozen_spr = null; b_.nomove = b_.nocollide = b_.held = false; b_.lift = 0; hook(b_, "end"); }
-          ev("swell", E.loser.x); break;
+          bots.length = 0;
+          for (const b_ of balls) {
+            b_.frozen = 0; b_.boost = 0; b_.god = 0; b_.r = b_.base_r; b_.slow = 0; b_.frozen_spr = null;
+            b_.nomove = b_.nocollide = b_.held = false; b_.lift = 0;
+            if (!b_._ended) { b_._ended = true; hook(b_, "end"); }
+          }
+          ev("swell", E.loser.x);
         }
       }
     } else {
@@ -438,7 +504,8 @@ function Battle(nameA, nameB, SEED, mult) {
       if (u.dead) continue;
       const ai = u.ai || {};
       if (u.expire !== null && f >= u.expire) { u.dead = true; burst(u.x, u.y, 26, ai.glow || [200, 200, 210], 4, 14, 20); ev("armor_off", u.x); continue; }
-      let tg = balls[1 - u.team]; if (ai.target_nearest) tg = nearest(u.team, u.x, u.y) || tg;
+      let tg = ai.target_nearest ? nearest(u.team, u.x, u.y) : foe_of(u);
+      if (!tg || tg === u || tg.dead) continue;
       const dx = tg.x - u.x, dy = tg.y - u.y, dist = hypot(dx, dy) || 1; const acc = ai.acc ?? 0.35, vmax = ai.vmax ?? 10;
       if (ai.orbit) { const sgn = dist > ai.orbit ? 1 : -1, od = ai.orbit_dir || 1; u.vx += (dx / dist * sgn - dy / dist * 0.7 * od) * acc; u.vy += (dy / dist * sgn + dx / dist * 0.7 * od) * acc; }
       else { u.vx += dx / dist * acc; u.vy += dy / dist * acc; }
@@ -454,11 +521,11 @@ function Battle(nameA, nameB, SEED, mult) {
         if (e.main === false && !ai.kamikaze) continue;
         if (hypot(u.x - e.x, u.y - e.y) < u.r + e.r) {
           if (ai.kamikaze) {
-            u.dead = true; const dk_ = ai.kamikaze; damage(e, dk_, u.x, u.y, [170, 175, 185], ["path", hist(u), [255, 160, 60]]); burst(u.x, u.y, 26, [255, 160, 60], 4, 14, 18);
+            u.dead = true; const dk_ = ai.kamikaze; E._actor = balls[u.team]; damage(e, dk_, u.x, u.y, [170, 175, 185], ["path", hist(u), [255, 160, 60]]); burst(u.x, u.y, 26, [255, 160, 60], 4, 14, 18);
             if (e.main) float_text(e, `-${dk_}`, [200, 200, 210]); ev("botdie", u.x);
           } else if (ai.punch && u.hitcd === 0 && e.main) {
             const [dmg, kb] = ai.punch; const dd = hypot(e.x - u.x, e.y - u.y) || 1, nx = (e.x - u.x) / dd, ny = (e.y - u.y) / dd;
-            damage(e, dmg, (u.x + e.x) / 2, (u.y + e.y) / 2, [255, 220, 140], ["path", hist(u), [255, 220, 140]]); float_text(e, `-${dmg}`, [255, 220, 140]);
+            E._actor = balls[u.team]; damage(e, dmg, (u.x + e.x) / 2, (u.y + e.y) / 2, [255, 220, 140], ["path", hist(u), [255, 220, 140]]); float_text(e, `-${dmg}`, [255, 220, 140]);
             if (!e.frozen) { e.vx += nx * kb; e.vy += ny * kb; }
             u.vx -= nx * 10; u.vy -= ny * 10; u.hitcd = 25; u.cool = 0; u.dash = 0;
             rings.push([(u.x + e.x) / 2, (u.y + e.y) / 2, 20, 12, 14, [255, 230, 160]]); E.shake = max(E.shake, 8); ev("punch", u.x);
@@ -467,11 +534,15 @@ function Battle(nameA, nameB, SEED, mult) {
         }
       }
     }
-    { // atracao quando longe
-      const dx_ = doom.x - im.x, dy_ = doom.y - im.y, dd_ = hypot(dx_, dy_) || 1;
-      if (dd_ > 500) {
-        const pull = 0.2 + 0.35 * min(1, (f - E.last_bump) / (4 * FPS));
-        for (const [b_, sg] of [[im, 1], [doom, -1]]) if (!b_.frozen) { b_.vx += sg * dx_ / dd_ * pull; b_.vy += sg * dy_ / dd_ * pull; }
+    { // atracao quando longe do inimigo mais perto
+      for (const b_ of balls) {
+        if (b_.dead || b_.frozen || b_.hp <= 0) continue;
+        const o_ = foe_of(b_); if (o_ === b_) continue;
+        const dx_ = o_.x - b_.x, dy_ = o_.y - b_.y, dd_ = hypot(dx_, dy_) || 1;
+        if (dd_ > 500) {
+          const pull = 0.2 + 0.35 * min(1, (f - E.last_bump) / (4 * FPS));
+          b_.vx += dx_ / dd_ * pull; b_.vy += dy_ / dd_ * pull;
+        }
       }
     }
     const units_ = balls.concat(bots).filter(u => !u.dead);
@@ -492,28 +563,32 @@ function Battle(nameA, nameB, SEED, mult) {
       }
       for (const u_ of [a, c]) { u_.x = clamp(u_.x, E.AX0 + u_.r, E.AX1 - u_.r); u_.y = clamp(u_.y, E.AY0 + u_.r, E.AY1 - u_.r); }
     }
-    if (!im.dead && !doom.dead && !(im.nocollide || doom.nocollide || im.held || doom.held)) {
-      const a = im, c = doom, dx = c.x - a.x, dy = c.y - a.y, dist = hypot(dx, dy);
-      if (dist > 0 && dist < a.r + c.r) {
-        const nx = dx / dist, ny = dy / dist, ov = a.r + c.r - dist;
-        let ma = a.frozen ? 0 : 1, mc = c.frozen ? 0 : 1; if (ma + mc === 0) ma = mc = 1;
-        a.x -= nx * ov * ma / (ma + mc); a.y -= ny * ov * ma / (ma + mc); c.x += nx * ov * mc / (ma + mc); c.y += ny * ov * mc / (ma + mc);
-        if (!a.frozen && !c.frozen) { const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny; a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny; }
-        if (!a.frozen) { a.vx -= nx * 12; a.vy -= ny * 12; }
-        if (!c.frozen) { c.vx += nx * 12; c.vy += ny * 12; }
-        for (const b_ of [a, c]) { const sp_ = hypot(b_.vx, b_.vy); if (sp_ > E.MAX_SPEED) { b_.vx *= E.MAX_SPEED / sp_; b_.vy *= E.MAX_SPEED / sp_; } }
-        burst((a.x + c.x) / 2, (a.y + c.y) / 2, 16, [255, 255, 255], 6, 16, 14); ev("bump", (a.x + c.x) / 2); E.last_bump = f;
-        const mx_ = (a.x + c.x) / 2, my_ = (a.y + c.y) / 2;
-        if (E.end_f === null) { hook(im, "contact", doom, nx, ny, mx_, my_); if (!doom.dead && doom.hp > 0) hook(doom, "contact", im, -nx, -ny, mx_, my_); }
+    for (let i1 = 0; i1 < balls.length; i1++) for (let i2 = i1 + 1; i2 < balls.length; i2++) {
+      const a = balls[i1], c = balls[i2];
+      if (a.dead || c.dead || a.hp <= 0 || c.hp <= 0 || a.nocollide || c.nocollide || a.held || c.held) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, dist = hypot(dx, dy);
+      if (!(dist > 0 && dist < a.r + c.r)) continue;
+      const nx = dx / dist, ny = dy / dist, ov = a.r + c.r - dist;
+      let ma = a.frozen ? 0 : 1, mc = c.frozen ? 0 : 1; if (ma + mc === 0) ma = mc = 1;
+      a.x -= nx * ov * ma / (ma + mc); a.y -= ny * ov * ma / (ma + mc); c.x += nx * ov * mc / (ma + mc); c.y += ny * ov * mc / (ma + mc);
+      if (!a.frozen && !c.frozen) { const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny; a.vx += (vc - va) * nx; a.vy += (vc - va) * ny; c.vx += (va - vc) * nx; c.vy += (va - vc) * ny; }
+      if (!a.frozen) { a.vx -= nx * 12; a.vy -= ny * 12; }
+      if (!c.frozen) { c.vx += nx * 12; c.vy += ny * 12; }
+      for (const b_ of [a, c]) { const sp_ = hypot(b_.vx, b_.vy); if (sp_ > E.MAX_SPEED) { b_.vx *= E.MAX_SPEED / sp_; b_.vy *= E.MAX_SPEED / sp_; } }
+      burst((a.x + c.x) / 2, (a.y + c.y) / 2, 16, [255, 255, 255], 6, 16, 14); ev("bump", (a.x + c.x) / 2); E.last_bump = f;
+      const mx_ = (a.x + c.x) / 2, my_ = (a.y + c.y) / 2;
+      if (E.end_f === null && E.groupOf(a.team) !== E.groupOf(c.team)) {
+        hook(a, "contact", c, nx, ny, mx_, my_);
+        if (!c.dead && c.hp > 0 && !a.dead && a.hp > 0) hook(c, "contact", a, -nx, -ny, mx_, my_);
       }
     }
     if (E.end_f === null && f >= E.next_pu) { E.next_pu += 8.0 * FPS; spawn_pu(); }
-    for (const p of pups.slice()) for (let i = 0; i < 2; i++) { const b = balls[i]; if (!b.dead && hypot(p.x - b.x, p.y - b.y) < b.r + PU_R) { pups.splice(pups.indexOf(p), 1); apply_pu(i, p.kind); break; } }
+    for (const p of pups.slice()) for (const b of balls) { if (!b.dead && b.hp > 0 && hypot(p.x - b.x, p.y - b.y) < b.r + PU_R) { pups.splice(pups.indexOf(p), 1); apply_pu(b, p.kind); break; } }
     filterIn(walls, w => w.until > f);
     for (const u of balls.concat(bots)) {
       if (u.dead || u.frozen) continue;
       for (const w of walls) {
-        if (w.owner === u.team) continue;
+        if (E.groupOf(w.owner) === E.groupOf(u.team)) continue;
         const [cx_, cy_] = seg_closest(u.x, u.y, w.p1, w.p2); const dx = u.x - cx_, dy = u.y - cy_, dist = hypot(dx, dy) || 0.01;
         if (dist < u.r + WALL_HALF) {
           const nx = dx / dist, ny = dy / dist; u.x = cx_ + nx * (u.r + WALL_HALF); u.y = cy_ + ny * (u.r + WALL_HALF);
@@ -521,14 +596,14 @@ function Battle(nameA, nameB, SEED, mult) {
         }
       }
     }
-    if (E.end_f === null && f >= E.next_shot) { E.next_shot += 2.0 * FPS; if (!im.frozen) fire_basic(im); if (!doom.frozen) fire_basic(doom); }
-    if (E.end_f === null && f === E.next_shot - FPS) for (const b_ of balls) if (b_.fury && !b_.frozen) fire_basic(b_);
+    if (E.end_f === null && f >= E.next_shot) { E.next_shot += 2.0 * FPS; for (const b_ of balls) if (!b_.dead && b_.hp > 0 && !b_.frozen) fire_basic(b_); }
+    if (E.end_f === null && f === E.next_shot - FPS) for (const b_ of balls) if (b_.fury && !b_.frozen && !b_.dead && b_.hp > 0) fire_basic(b_);
     for (const b_ of balls) {
       if (b_.fury) { b_.fury -= 1; if (rng.random() < 0.5) parts.push([b_.x + rng.uniform(-b_.r, b_.r), b_.y + rng.uniform(-b_.r, b_.r) * 0.5, rng.uniform(-1, 1), -3, 14, [255, rng.randint(60, 160), 40]]); }
       if (b_.shield && (f >= b_.shield_until || E.end_f !== null)) shield_break(b_, true);
     }
     update_bombs_clones();
-    for (const b_ of balls) if (!b_.dead && E.end_f === null) hook(b_, "update");
+    for (const b_ of balls) if (!b_.dead && b_.hp > 0 && E.end_f === null) hook(b_, "update");
     for (const b_ of balls) if (b_.god && E.end_f === null) { b_.god -= 1; if (b_.god === 0) { b_.r = b_.base_r; hook(b_, "ult_end"); ev("armor_off", b_.x); } }
     for (const u of bots) { const ai = u.ai || {}; if (u.dead || E.end_f !== null || !ai.shoot) continue; u.cool -= 1; if (u.cool <= 0) u.cool = ai.shoot(E, u); }
     for (const s of shots.slice()) {
@@ -545,20 +620,23 @@ function Battle(nameA, nameB, SEED, mult) {
       let hit_u = enemies(s.team).find(u => hypot(s.x - u.x, s.y - u.y) < u.r + s.r - 2) || null;
       if (hit_u && hit_u.main && !s.sensed) { s.sensed = 1; if (try_dodge(hit_u, "shot")) hit_u = null; }
       if (hit_u) {
+        E._actor = balls[s.team];
         const dd_ = damage(hit_u, s.dmg, s.x, s.y, s.col, ["path", s.path.concat([[f, s.x, s.y]]), team_col(balls[s.team])]);
-        if (K && K.hit) K.hit(E, s, hit_u, dd_);
+        if (K && K.hit) { const prev_ = E._actor; E._actor = balls[s.team]; K.hit(E, s, hit_u, dd_); E._actor = prev_; }
         shots.splice(shots.indexOf(s), 1); continue;
       }
       if (!(E.AX0 < s.x && s.x < E.AX1 && E.AY0 < s.y && s.y < E.AY1)) { burst(s.x, s.y, 4, [150, 150, 170], 3, 4, 10); shots.splice(shots.indexOf(s), 1); wall_mark(s.x, s.y, s.col, s.r, s.tipo || "tiro"); }
     }
     for (const m of missiles.slice()) {
-      const tgt = balls[1 - m.team]; const want = atan2(tgt.y - m.y, tgt.x - m.x), da = pmod(want - m.a + PI, TAU) - PI;
+      const tgt = foe_of({ team: m.team, x: m.x, y: m.y });
+      const want = atan2(tgt.y - m.y, tgt.x - m.x), da = pmod(want - m.a + PI, TAU) - PI;
       m.a += clamp(da, -0.09, 0.09); m.trail.push([m.x, m.y]); if (m.trail.length > 12) m.trail.shift(); m.path.push([f, m.x, m.y]);
       m.x += cos(m.a) * 16; m.y += sin(m.a) * 16; m.life -= 1;
       const rm = () => missiles.splice(missiles.indexOf(m), 1);
       if (blocked(m.x, m.y, 16, m.team)) { burst(m.x, m.y, 30, [255, 160, 60], 4, 14, 20); rm(); continue; }
       if (!tgt.dead && !m.sensed && hypot(m.x - tgt.x, m.y - tgt.y) < tgt.r + 40) { m.sensed = 1; if (try_dodge(tgt, "missile")) { burst(m.x, m.y, 20, [255, 160, 60], 3, 10, 16); ev("block", m.x); rm(); continue; } }
-      if (!tgt.dead && hypot(m.x - tgt.x, m.y - tgt.y) < tgt.r + 14) {
+      if (!tgt.dead && tgt.hp > 0 && hypot(m.x - tgt.x, m.y - tgt.y) < tgt.r + 14) {
+        E._actor = balls[m.team];
         const dd_ = damage(tgt, 18, m.x, m.y, [255, 160, 60], ["path", m.path.concat([[f, m.x, m.y]]), [255, 160, 60]]); tgt.flash = 8; float_text(tgt, `-${round(dd_)}`, [255, 120, 40]);
         burst(m.x, m.y, 40, [255, 160, 60], 4, 16, 24); ev("explode", m.x); rm(); continue;
       }
@@ -567,7 +645,7 @@ function Battle(nameA, nameB, SEED, mult) {
     }
     filterIn(bots, u => !u.dead);
   }
-  E.ULT_NAME = [CH[0].ULT_NAME, CH[1].ULT_NAME];
+  E.ULT_NAME = CH.map(c => c.ULT_NAME);
   E.dims = { OAX0, OAY0, OAX1, OAY1, NAX0, NAY0, NAX1, NAY1, BW, WALL_HALF, PU_R, BOMB_LAND, BOMB_FUSE, BOMB_R };
   return E;
 }

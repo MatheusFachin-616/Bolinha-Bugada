@@ -31,7 +31,7 @@ function draw_fichas(E, d, dimmed = false) {
 }
 function make_bg(E, scale) {
   const cv = mkCanvas(W * scale, H * scale), ctx = cv.getContext("2d"); ctx.scale(scale, scale); const d = new Dr(ctx);
-  const { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG } = E.TH; const AX0 = 60, AY0 = 420, AX1 = W - 60, AY1 = H - 260, BW = 16;
+  const { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG } = E.TH; const { x0: AX0, y0: AY0, x1: AX1, y1: AY1 } = E.arena, BW = 16;
   ctx.fillStyle = css(TH_BG); ctx.fillRect(0, 0, W, H);
   d.rrect([AX0, AY0, AX1, AY1], 20, TH_FLOOR);
   for (let gx = AX0; gx <= AX1; gx += 60) d.line([[gx, AY0], [gx, AY1]], TH_GRID, 2);
@@ -42,8 +42,9 @@ function make_bg(E, scale) {
   d.rrect([AX0 - BW + 2, AY0 - BW + 2, AX1 + BW - 2, AY1 + BW - 2], 20 + BW, null, cmul(TH_BORDER, 0.55), BW);
   d.rrect([AX0 - BW + 5, AY0 - BW + 5, AX1 + BW - 5, AY1 + BW - 5], 17 + BW, null, TH_BORDER, BW - 6);
   d.rrect([AX0 - 1, AY0 - 1, AX1 + 1, AY1 + 1], 21, null, cadd(TH_BORDER, 70), 3);
-  d.text(W / 2, 120, "BOLINHA BUGADA", FMED, [255, 255, 255], "mm");
-  draw_fichas(E, d); draw_hud_static(E, d);
+  if (E.balls.length > 2) d.text(W / 2, 58, E.mode === "2v2" ? "BOLINHA BUGADA · 2 x 2" : "BOLINHA BUGADA · TODOS CONTRA TODOS", 40, [255, 255, 255], "mm");
+  else { d.text(W / 2, 120, "BOLINHA BUGADA", FMED, [255, 255, 255], "mm"); draw_fichas(E, d); }
+  draw_hud_static(E, d);
   return cv;
 }
 function make_broken_bg(E, scale) {
@@ -54,8 +55,8 @@ function make_broken_bg(E, scale) {
   d.rect([NAX0, NAY0, NAX1, NAY1], TH_FLOOR);
   for (let gx = OAX0 % 60; gx < W; gx += 60) d.line([[gx, NAY0], [gx, NAY1]], TH_GRID, 2);
   for (let gy = OAY0 - 60 * (((OAY0 - NAY0) / 60) | 0); gy <= NAY1; gy += 60) d.line([[NAX0, gy], [NAX1, gy]], TH_GRID, 2);
-  d.text(W / 2, 120, "BOLINHA BUGADA", FMED, TH_FLOOR.map(c => c * 0.35 + 255 * 0.65), "mm");
-  draw_fichas(E, d, true);
+  if (E.balls.length > 2) d.text(W / 2, 58, "BOLINHA BUGADA", 40, TH_FLOOR.map(c => c * 0.35 + 255 * 0.65), "mm");
+  else { d.text(W / 2, 120, "BOLINHA BUGADA", FMED, TH_FLOOR.map(c => c * 0.35 + 255 * 0.65), "mm"); draw_fichas(E, d, true); }
   const dim = TH_BORDER.map((c, k) => c * 0.45 + TH_FLOOR[k] * 0.55), dark = cmul(TH_BORDER, 0.35);
   const per = [[[OAX0, OAY0], [OAX1, OAY0]], [[OAX1, OAY0], [OAX1, OAY1]], [[OAX1, OAY1], [OAX0, OAY1]], [[OAX0, OAY1], [OAX0, OAY0]]];
   for (const [[xa, ya], [xb, yb]] of per) {
@@ -75,8 +76,8 @@ function make_broken_bg(E, scale) {
   draw_hud_static(E, d);
   return cv;
 }
-function bandPath(ctx) {
-  const AX0 = 60, AY0 = 420, AX1 = W - 60, AY1 = H - 260, BW = 16;
+function bandPath(ctx, E) {
+  const { x0: AX0, y0: AY0, x1: AX1, y1: AY1 } = E.arena, BW = 16;
   ctx.beginPath(); rrPath(ctx, AX0 - BW + 2, AY0 - BW + 2, AX1 + BW - 2, AY1 + BW - 2, 20 + BW); rrPath(ctx, AX0 + 2, AY0 + 2, AX1 - 2, AY1 - 2, 18);
 }
 
@@ -84,8 +85,48 @@ function bandPath(ctx) {
 function para(x0, x1, y0, y1, sl, right) {
   return right ? [[x0 - sl, y0], [x1 - sl, y0], [x1, y1], [x0, y1]] : [[x0 + sl, y0], [x1 + sl, y0], [x1, y1], [x0, y1]];
 }
+
+// ---------- HUD do modo 4: grade 2x2 compacta no topo ----------
+function hud4_box(idx) {
+  const col = idx % 2, row = (idx / 2) | 0;
+  return { x: 36 + col * 516, y: 84 + row * 108, w: 492, h: 98 };
+}
+function draw_hud_static4(E, dr) {
+  E.balls.forEach((b, idx) => {
+    const { x, y, w, h } = hud4_box(idx), tc = E.team_col(b);
+    const teamCol = E.mode === "2v2" ? (E.teams[idx] === 0 ? [90, 170, 255] : [255, 90, 90]) : tc;
+    dr.rrect([x, y, x + w, y + h], 16, [10, 11, 18], teamCol, 4);
+    dr.ellipse([x + 8, y + 9, x + 88, y + 89], tc.map(v => v / 4), tc, 4);
+    let fz = 34; while (fz > 20 && dr.textlength(b.name, fz) > w - 210) fz -= 1;
+    dr.text(x + 100, y + 28, b.name, fz, tc, "lm", 3);
+    if (E.mode === "2v2") dr.text(x + w - 14, y + 28, "TIME " + (E.teams[idx] + 1), 24, teamCol, "rm", 3);
+  });
+}
+function draw_hud4(E, ctx, dr) {
+  const f = E.f;
+  E.balls.forEach((b, idx) => {
+    const { x, y, w } = hud4_box(idx), tc = E.team_col(b);
+    const spr = ball_spr(E, b, idx % 2 ? PI : 0);
+    ctx.save(); if (b.dead) ctx.globalAlpha = 0.35;
+    paste_c(ctx, spr, x + 48, y + 49, 0.52 * R / b.r * (b.r < 60 ? 1.15 : 1));
+    ctx.restore();
+    const bx = x + 100, bw = w - 116;
+    // vida
+    dr.rrect([bx, y + 48, bx + bw, y + 72], 8, [48, 18, 24]);
+    const frac = clamp(max(b.shown, 0) / b.maxhp, 0, 1);
+    if (frac > 0) dr.rrect([bx, y + 48, bx + bw * frac, y + 72], 8, frac < 0.3 && ((f / 6) | 0) % 2 ? [255, 70, 50] : [255, 205, 40]);
+    dr.text(bx + bw / 2, y + 61, b.dead ? "CAIU" : `${max(0, Math.ceil(b.hp))}`, 30, [255, 255, 255], "mm", 4);
+    // ult
+    dr.rrect([bx, y + 78, bx + bw * 0.78, y + 92], 6, [30, 26, 50]);
+    const ua = E.ult_active(b), ufrac = ua ? 1 : b.ult / 100;
+    if (ufrac > 0) dr.rrect([bx, y + 78, bx + bw * 0.78 * ufrac, y + 92], 6, ua ? [255, 140, 40] : b.ult >= 100 && ((f / 3) | 0) % 2 ? [255, 255, 255] : [90, 200, 255]);
+    dr.text(bx + bw * 0.78 + 10, y + 86, b.dead ? "" : ua ? "ATIVA!" : b.ult >= 100 ? "MAX" : `${b.ult | 0}%`, 24, [255, 200, 60], "lm", 3);
+    if (b.dead) { dr.line([[x + 14, y + 14], [x + 82, y + 84]], [255, 70, 50], 8); dr.line([[x + 82, y + 14], [x + 14, y + 84]], [255, 70, 50], 8); }
+  });
+}
 // partes fixas do HUD (desenhadas uma vez no fundo)
 function draw_hud_static(E, dr) {
+  if (E.balls.length > 2) return draw_hud_static4(E, dr);
   const HX0 = 150, HX1 = 488, HY0 = 236, HY1 = 282, SL = 16;
   E.balls.forEach((b, idx) => {
     const right = idx === 1, tc = E.team_col(b);
@@ -107,6 +148,7 @@ function draw_hud_static(E, dr) {
   dr.text(cx, cy + 2, "VS", FSM, [255, 225, 120], "mm", 3);
 }
 function draw_hud(E, ctx, dr) {
+  if (E.balls.length > 2) return draw_hud4(E, ctx, dr);
   const HX0 = 150, HX1 = 488, HY0 = 236, HY1 = 282, SL = 16, f = E.f;
   E.balls.forEach((b, idx) => {
     const right = idx === 1, tc = E.team_col(b);
@@ -401,7 +443,7 @@ function drawFrame(E, ctx, view) {
   draw_hud(E, ctx, dr);
   draw_scorches(E, ctx, dr); draw_craters(E, ctx);
   if (E.marks.length || E.cracks.length) {
-    ctx.save(); bandPath(ctx); ctx.clip("evenodd");
+    ctx.save(); bandPath(ctx, E); ctx.clip("evenodd");
     for (const mk of E.marks) draw_mark(E, dr, mk);
     const lite = cadd(E.TH.TH_BORDER, 90), dark = [8, 6, 10];
     for (const c_ of E.cracks) {
@@ -440,7 +482,7 @@ function drawFrame(E, ctx, view) {
   }
   for (const b_ of E.balls) E.hook(b_, "draw_under", ctx, dr);
   for (const u of E.bots) {
-    const tg = E.balls[1 - u.team], ang = atan2(tg.y - u.y, tg.x - u.x);
+    const tg = E.foe_of(u), ang = atan2(tg.y - u.y, tg.x - u.x);
     paste_c(ctx, u.spr(ang), u.x, u.y);
     if (u.flash > 3) dr.ellipse([u.x - u.r, u.y - u.r, u.x + u.r, u.y + u.r], [255, 255, 255, 210]);
     const lab = (u.ai || {}).label;
@@ -454,7 +496,7 @@ function drawFrame(E, ctx, view) {
   }
   const celebrating = E.end_f !== null && f - E.end_f >= E.SWELL;
   for (const c of E.clones) {
-    const b = c.owner, o = E.balls[1 - b.team], ang = atan2(o.y - c.y, o.x - c.x);
+    const b = c.owner, o = E.foe_of(b), ang = atan2(o.y - c.y, o.x - c.x);
     if (c.until - f < 1.2 * FPS && ((f / 3) | 0) % 2) continue;
     ctx.globalAlpha = 0.45; paste_c(ctx, ball_spr(E, b, ang), c.x, c.y); ctx.globalAlpha = 1;
     const rr = b.r + 10; dr.ellipse([c.x - rr, c.y - rr, c.x + rr, c.y + rr], [200, 140, 255, 70]); dr.ellipse([c.x - rr, c.y - rr, c.x + rr, c.y + rr], null, [200, 140, 255], 3);
@@ -476,7 +518,7 @@ function drawFrame(E, ctx, view) {
   const order_ = E.balls.slice().sort((a, b) => ((!!E.hook(a, "on_top")) - (!!E.hook(b, "on_top"))) || (b.r - a.r));
   for (const b of order_) {
     if (b.dead || (celebrating && b === E.winner)) continue;
-    const o = E.balls[1 - b.team], ang = atan2(o.y - b.y, o.x - b.x);
+    const o = E.foe_of(b), ang = atan2(o.y - b.y, o.x - b.x);
     const spr = ball_spr(E, b, ang); let bx = b.x, by = b.y, sc = 1;
     const air_ = (E.hook(b, "air") || 0) + (b.lift || 0);
     if (air_ > 1) { sc = 1 + air_ / 220; dr.ellipse([bx - b.r * 0.9, by - b.r * 0.35 + b.r * 0.6, bx + b.r * 0.9, by + b.r * 0.35 + b.r * 0.6], [5, 6, 8]); by -= air_; }
@@ -562,7 +604,7 @@ function drawFrame(E, ctx, view) {
     const fade = clamp(min(cp / 4, (E.CINE - cp) / 6), 0, 1); const cy = (AY0 + AY1) / 2, hh = (62 * fade) | 0;
     ctx.globalAlpha = 0.7; dr.rect([-W, cy - hh, 2 * W, cy + hh], wc.map(v => v / 5)); dr.line([[-W, cy - hh], [2 * W, cy - hh]], wc, 5); dr.line([[-W, cy + hh], [2 * W, cy + hh]], wc, 5); ctx.globalAlpha = 1;
     if (hh > 30) {
-      const t_ = min(1, cp / 8), e_ = 1 - (1 - t_) ** 3, tx = W / 2 + (1 - e_) * 600; const nm = E.ULT_NAME[b.team]; let fz = 64;
+      const t_ = min(1, cp / 8), e_ = 1 - (1 - t_) ** 3, tx = W / 2 + (1 - e_) * 600; const nm = b.ch.ULT_NAME; let fz = 64;
       while (dr.textlength(nm, fz) > 760) fz -= 4;
       dr.text(tx, cy - 30, "ULTIMATE!", FSM, [255, 255, 255], "mm", 5); dr.text(tx, cy + 18, nm, fz, wc, "mm", 6);
     }
@@ -617,7 +659,31 @@ function drawIntro(E, ctx, view, t) {
   let jx = 0, jy = 0; if (t >= 17 && t < 23) [jx, jy] = [[-14, 8], [12, -10], [-8, 6], [6, -4], [-3, 2], [2, -1]][t - 17];
   ctx.fillStyle = css(E.TH.TH_BG); ctx.fillRect(0, 0, W, H); ctx.translate(jx, jy);
   ctx.drawImage(view.bg, 0, 0, W, H); draw_hud(E, ctx, dr);
-  for (const b of E.balls) { const o = E.balls[1 - b.team]; paste_c(ctx, ball_spr(E, b, atan2(o.y - b.y, o.x - b.x)), b.x, b.y); }
+  for (const b of E.balls) { const o = E.foe_of(b); paste_c(ctx, ball_spr(E, b, atan2(o.y - b.y, o.x - b.x)), b.x, b.y); }
+  if (E.balls.length > 2) {
+    const out_k4 = max(0, (t - (INTRO - 9)) / 9);
+    ctx.fillStyle = `rgba(0,0,0,${0.55 * (1 - out_k4)})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+    const cy4 = (E.arena.y0 + E.arena.y1) / 2, k4 = min(1, t / 10), e4 = 1 - (1 - k4) ** 3;
+    dr.text(W / 2, cy4 - 430, E.mode === "2v2" ? "2 x 2" : "TODOS CONTRA TODOS", 76, [255, 225, 120], "mm", 8);
+    E.balls.forEach((b, idx) => {
+      const col = idx % 2, row = (idx / 2) | 0;
+      const cx = W / 2 + (col ? 255 : -255) + (col ? 1 : -1) * (1 - e4) * 700, cyy = cy4 - 200 + row * 400;
+      const tc = E.team_col(b);
+      const teamCol = E.mode === "2v2" ? (E.teams[idx] === 0 ? [90, 170, 255] : [255, 90, 90]) : tc;
+      dr.rrect([cx - 235, cyy - 165, cx + 235, cyy + 165], 28, tc.map(v => v / 4), teamCol, 6);
+      paste_c(ctx, ball_spr(E, b, col ? PI : 0), cx, cyy - 35, 1.15 * R / b.r);
+      let fz = 52; while (fz > 26 && dr.textlength(b.name, fz) > 430) fz -= 2;
+      dr.text(cx, cyy + 115, b.name, fz, tc, "mm", 6);
+      if (E.mode === "2v2") dr.text(cx, cyy - 138, "TIME " + (E.teams[idx] + 1), 30, teamCol, "mm", 4);
+    });
+    if (t >= 11 && out_k4 < 1) {
+      const k2 = min(1, (t - 11) / 6), s_ = (1 + 2.2 * (1 - k2) ** 2) / 1.15;
+      dr.polygon([[W / 2, cy4 - 110 * s_], [W / 2 + 100 * s_, cy4], [W / 2, cy4 + 110 * s_], [W / 2 - 100 * s_, cy4]], [40, 30, 10], [255, 205, 60], 8);
+      dr.text(W / 2, cy4 + 4, "VS", 120 * s_, [255, 225, 120], "mm", 8);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return;
+  }
   const out_k = max(0, (t - (INTRO - 9)) / 9);
   ctx.fillStyle = `rgba(0,0,0,${0.55 * (1 - out_k)})`; ctx.fillRect(-50, -50, W + 100, H + 100);
   const cy = (E.AY0 + E.AY1) / 2 - 60, k = min(1, t / 10), e = 1 - (1 - k) ** 3, off = (1 - e) * 1200 + out_k ** 2 * 1400;

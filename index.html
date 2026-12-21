@@ -9,6 +9,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;900&display=swap" rel="stylesheet">
 <style>
+.modebar{display:flex;gap:8px;margin-bottom:12px}
+.modebar .btn{flex:1;padding:0 6px;font-size:14px}
+.modebar .btn[aria-pressed=true]{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.grid.compact{grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid.compact .pick canvas{width:44px;height:44px}
+.grid.compact .pick span{font-size:11px}
+.teamtag{font-size:12px;font-weight:900;padding:2px 8px;border-radius:999px}
+
 :root{color-scheme:dark;--bg:#0b0c12;--panel:#151722;--line:#2a2d3d;--ink:#eef0f6;--dim:#9aa0b4;--acc:#ffcd28;--hot:#ff5a46}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -85,10 +93,25 @@ details#creator summary span{color:var(--acc)}
 <body>
 <section id="setup">
   <h1>Bolinha <span>Bugada</span></h1>
-  <p class="sub">Escolha dois lutadores e uma seed. A luta roda ao vivo, com o mesmo motor dos vídeos.</p>
-  <div class="side"><h2>Lado esquerdo <b id="nameA"></b></h2><div class="grid" id="gridA"></div></div>
-  <div class="vs">VS</div>
-  <div class="side"><h2>Lado direito <b id="nameB"></b></h2><div class="grid" id="gridB"></div></div>
+  <p class="sub">Escolha os lutadores e uma seed. A luta roda ao vivo, com o mesmo motor dos vídeos.</p>
+  <div class="modebar" role="group" aria-label="Modo de luta">
+    <button class="btn" id="mode-1x1" type="button" aria-pressed="true">1 x 1</button>
+    <button class="btn" id="mode-ffa" type="button" aria-pressed="false">4 · Todos contra todos</button>
+    <button class="btn" id="mode-2v2" type="button" aria-pressed="false">4 · 2 x 2</button>
+  </div>
+  <div id="duo">
+    <div class="side"><h2>Lado esquerdo <b id="nameA"></b></h2><div class="grid" id="gridA"></div></div>
+    <div class="vs">VS</div>
+    <div class="side"><h2>Lado direito <b id="nameB"></b></h2><div class="grid" id="gridB"></div></div>
+  </div>
+  <div id="quad" hidden>
+    <div class="side"><h2><span id="lab0">Lutador 1</span> <b id="name0"></b></h2><div class="grid compact" id="grid0"></div></div>
+    <div class="side"><h2><span id="lab1">Lutador 2</span> <b id="name1"></b></h2><div class="grid compact" id="grid1"></div></div>
+    <div class="side"><h2><span id="lab2">Lutador 3</span> <b id="name2"></b></h2><div class="grid compact" id="grid2"></div></div>
+    <div class="side"><h2><span id="lab3">Lutador 4</span> <b id="name3"></b></h2><div class="grid compact" id="grid3"></div></div>
+    <div class="row" style="margin-bottom:12px"><button class="btn" id="rand4" type="button">Sortear 4 lutadores</button></div>
+    <p class="note" id="quadnote">Mapa maior, cada um por si: o último de pé vence. Espelho liberado.</p>
+  </div>
   <div class="seed">
     <div class="row"><label for="seed">Seed</label><input id="seed" type="number" min="1" max="999999" value="7" inputmode="numeric"><button class="btn" id="rand" type="button">Sortear</button></div>
     <div class="row">
@@ -161,17 +184,17 @@ details#creator summary span{color:var(--acc)}
     <button class="btn" id="mute" type="button" aria-pressed="false">Som</button>
   </div>
 </section>
-<script src="core.js?v=11"></script>
-<script src="sprites.js?v=11"></script>
-<script src="engine.js?v=11"></script>
-<script src="draw.js?v=11"></script>
-<script src="chars.js?v=11"></script>
-<script src="audio.js?v=11"></script>
-<script src="creator.js?v=11"></script>
-<script src="base-personagem.js?v=11"></script>
-<script src="personagem-gambit.js?v=11"></script>
-<script src="personagem-vampira.js?v=11"></script>
-<script src="personagem-exemplo.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="core.js?v=12"></script>
+<script src="sprites.js?v=12"></script>
+<script src="engine.js?v=12"></script>
+<script src="draw.js?v=12"></script>
+<script src="chars.js?v=12"></script>
+<script src="audio.js?v=12"></script>
+<script src="creator.js?v=12"></script>
+<script src="base-personagem.js?v=12"></script>
+<script src="personagem-gambit.js?v=12"></script>
+<script src="personagem-vampira.js?v=12"></script>
+<script src="personagem-exemplo.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

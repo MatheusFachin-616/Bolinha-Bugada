@@ -5,31 +5,35 @@
   const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
   const nameOf = k => (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
-  const S = { a: "aranha", b: "venom", seed: 7, sound: true, balance: true };
+  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("bb_setup", JSON.stringify(S)); } catch (e) {} };
   const multCache = {};
   try { Object.assign(multCache, JSON.parse(localStorage.getItem("bb_mult") || "{}")); } catch (e) {}
 
   // ---------- escolha ----------
-  function buildGrid(gid, side) {
+  function buildGrid(gid, get, set) {
     const g = $(gid);
     g.innerHTML = order().map(k => `<button class="pick" type="button" data-k="${k}" style="--c:${css(CHARS[k].COLOR)}" aria-pressed="false"><canvas width="112" height="112"></canvas><span></span></button>`).join("");
     for (const btn of g.children) btn.querySelector("span").textContent = nameOf(btn.dataset.k);
-    if (!g.dataset.wired) {
-      g.dataset.wired = "1";
-      g.addEventListener("click", e => {
-        const b = e.target.closest(".pick"); if (!b) return;
-        S[side] = b.dataset.k; save(); refresh();
-      });
-    }
+    g.onclick = e => {
+      const b = e.target.closest(".pick"); if (!b) return;
+      set(b.dataset.k); save(); refresh();
+    };
+    g._get = get;
+  }
+  function buildAllGrids() {
+    buildGrid("gridA", () => S.a, k => S.a = k);
+    buildGrid("gridB", () => S.b, k => S.b = k);
+    for (let i = 0; i < 4; i++) buildGrid("grid" + i, () => S.picks[i], k => S.picks[i] = k);
   }
   function drawIcons() {
     const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
-    for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick")) {
-      const k = btn.dataset.k; if (!CHARS[k]) continue; c = btn.querySelector("canvas"), x = c.getContext("2d");
+    for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick, #grid0 .pick, #grid1 .pick, #grid2 .pick, #grid3 .pick")) {
+      const k = btn.dataset.k; if (!CHARS[k]) continue; const c = btn.querySelector("canvas"), x = c.getContext("2d");
       const me = { base_r: SIZES[CHARS[k].SIZE], god: 0, hp: 200, maxhp: 200, r: SIZES[CHARS[k].SIZE] };
-      const side = btn.closest("#gridA") ? 0 : PI; const spr = CHARS[k].sprite(fake, me, side);
+      const gid = btn.closest(".grid").id; const side = (gid === "gridB" || gid === "grid1" || gid === "grid3") ? PI : 0;
+      const spr = CHARS[k].sprite(fake, me, side);
       x.clearRect(0, 0, 112, 112); const sz = spr.lw * 100 / (2 * me.r);
       x.drawImage(spr, 56 - sz / 2, 56 - sz / 2, sz, sz);
     }
@@ -37,27 +41,53 @@
   function refresh() {
     if (!CHARS[S.a]) S.a = "aranha";
     if (!CHARS[S.b]) S.b = "venom";
-    for (const [gid, side] of [["gridA", "a"], ["gridB", "b"]]) for (const btn of $(gid).children) {
-      btn.setAttribute("aria-pressed", String(btn.dataset.k === S[side]));
+    if (!Array.isArray(S.picks) || S.picks.length !== 4) S.picks = [S.a, S.b, "gambit", "vampira"];
+    S.picks = S.picks.map(k => CHARS[k] ? k : "aranha");
+    if (!["1x1", "ffa", "2v2"].includes(S.mode)) S.mode = "1x1";
+    for (const gid of ["gridA", "gridB", "grid0", "grid1", "grid2", "grid3"]) {
+      const g = $(gid); if (!g._get) continue;
+      for (const btn of g.children) btn.setAttribute("aria-pressed", String(btn.dataset.k === g._get()));
     }
     $("nameA").textContent = nameOf(S.a); $("nameB").textContent = nameOf(S.b);
+    for (let i = 0; i < 4; i++) {
+      $("name" + i).textContent = nameOf(S.picks[i]);
+      $("lab" + i).textContent = S.mode === "2v2" ? `Time ${i < 2 ? 1 : 2} · lutador ${i + 1}` : `Lutador ${i + 1}`;
+    }
+    $("duo").hidden = S.mode !== "1x1";
+    $("quad").hidden = S.mode === "1x1";
+    for (const m of ["1x1", "ffa", "2v2"]) $("mode-" + m).setAttribute("aria-pressed", String(S.mode === m));
+    $("quadnote").textContent = S.mode === "2v2"
+      ? "Mapa maior, times de 2 (lutadores 1+2 contra 3+4): vence o time que sobrar de pé. Espelho liberado."
+      : "Mapa maior, cada um por si: o último de pé vence. Espelho liberado.";
+    $("balnote").textContent = S.mode === "1x1"
+      ? "Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%."
+      : "No modo 4 o equilíbrio é o ajuste fixo medido do modo (dano global menor pra luta durar); o botão acima vale só pro 1x1.";
     $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance;
   }
-  buildGrid("gridA", "a"); buildGrid("gridB", "b"); refresh();
+  buildAllGrids(); refresh();
+  for (const m of ["1x1", "ffa", "2v2"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
+  $("rand4").addEventListener("click", () => {
+    const pool = order().slice(); S.picks = [];
+    for (let i = 0; i < 4; i++) S.picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    save(); refresh();
+  });
   $("seed").addEventListener("input", () => { const v = parseInt($("seed").value, 10); if (v > 0) { S.seed = v; save(); } });
   $("rand").addEventListener("click", () => { S.seed = 1 + Math.floor(Math.random() * 99999); save(); refresh(); });
   $("snd").addEventListener("change", () => { S.sound = $("snd").checked; save(); });
   $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
 
   // ---------- equilibrio automatico (igual ao batalha.py) ----------
-  function simOnce(a, b, seed, mult) { const E = Battle(a, b, seed, mult); while (E.end_f === null && E.f <= 120 * FPS) { E.step(); E.f++; } return E; }
+  function simOnce(names, seed, mult, mode) {
+    const E = names.length > 2 ? Battle(names, seed, { mode, mult }) : Battle(names[0], names[1], seed, mult);
+    while (E.end_f === null && E.f <= 150 * FPS) { E.step(); E.f++; } return E;
+  }
   function balanceFor(a, b) {
     const sig = k => CHARS[k] && CHARS[k].__bb ? JSON.stringify(CHARS[k].__bb) : k;
     const key = sig(a) + "|" + sig(b); if (multCache[key]) return multCache[key];
     let mult = [1, 1];
     for (let it = 0; it < 6; it++) {
       let wa = 0, ok = 0;
-      for (let s = 1; s <= 16; s++) { const E = simOnce(a, b, s, mult); if (E.winner) { ok++; if (E.winner === E.balls[0]) wa++; } }
+      for (let s = 1; s <= 16; s++) { const E = simOnce([a, b], s, mult); if (E.winner) { ok++; if (E.winner === E.balls[0]) wa++; } }
       const pa = ok ? wa / ok : 0.5;
       if (pa >= 0.4 && pa <= 0.6) break;
       const k = min(1.35, max(1.08, 1 + abs(pa - 0.5) * 0.9));
@@ -105,18 +135,20 @@
       if (b.ch && b.ch.warm) try { b.ch.warm(E, b); } catch (e) {}
     }
   }
-  function start(a, b, seed) {
+  function start(names, seed, mode) {
+    mode = mode || (names.length > 2 ? "ffa" : "1x1");
     cancelAnimationFrame(raf); $("end").classList.remove("on"); $("load").classList.add("on");
     $("setup").style.display = "none"; $("arena").classList.add("on");
     Audio_.on = S.sound; if (S.sound) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
     $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
     setTimeout(() => {
-      const mult = S.balance ? balanceFor(a, b) : [1, 1];
-      const pre = simOnce(a, b, seed, mult);
-      const E = Battle(a, b, seed, mult); const scale = sizeCanvas(); perf.n = 0; perf.sum = 0; perf.cool = 30;
+      const mult = names.length === 2 && S.balance ? balanceFor(names[0], names[1]) : names.map(() => 1);
+      const pre = simOnce(names, seed, mult, mode);
+      const E = names.length > 2 ? Battle(names, seed, { mode, mult }) : Battle(names[0], names[1], seed, mult);
+      const scale = sizeCanvas(); perf.n = 0; perf.sum = 0; perf.cool = 30;
       const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null };
       warm(E);
-      P = { a, b, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false };
+      P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false };
       $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
       lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
     }, 30);
@@ -165,8 +197,13 @@
   }
   function finish() {
     P.done = true; const E = P.E;
-    const msg = E.winner ? `${E.winner.name} venceu em ${Math.round(E.end_f / FPS)} s` : "Tempo esgotado: ninguém venceu";
-    const m = P.mult; const adj = m[0] !== 1 || m[1] !== 1 ? ` · ajuste de dano ${m[0] !== 1 ? "esquerda" : "direita"} ×${max(...m).toFixed(2)}` : "";
+    let msg;
+    if (!E.winner) msg = "Tempo esgotado: ninguém venceu";
+    else if (E.mode === "2v2") {
+      const mates = E.balls.filter(b => E.teams[b.slot] === E.winnerGroup).map(b => b.name).join(" + ");
+      msg = `Time ${E.winnerGroup + 1} venceu (${mates}) em ${Math.round(E.end_f / FPS)} s`;
+    } else msg = `${E.winner.name} venceu em ${Math.round(E.end_f / FPS)} s`;
+    const m = P.mult; const adj = P.names.length === 2 && (m[0] !== 1 || m[1] !== 1) ? ` · ajuste de dano ${m[0] !== 1 ? "esquerda" : "direita"} ×${max(...m).toFixed(2)}` : "";
     $("endtxt").textContent = msg + adj; $("end").classList.add("on");
   }
   function loop(now) {
@@ -178,14 +215,14 @@
     for (let i = 0; i < n; i++) { tick(i === n - 1); if (P.done) { acc = 0; break; } }
     Audio_.musicTick(P && P.phase === "fight" && !P.done && P.E.end_f === null);
   }
-  window.BBApp = { fight(a, b) { S.a = a; S.b = b; save(); refresh(); start(a, b, S.seed); } };
+  window.BBApp = { fight(a, b) { S.a = a; S.b = b; S.mode = "1x1"; save(); refresh(); start([a, b], S.seed, "1x1"); } };
   if (typeof BBCreator !== "undefined") {
     const prev = BBCreator.onChange;
-    BBCreator.onChange = () => { if (prev) prev(); buildGrid("gridA", "a"); buildGrid("gridB", "b"); drawIcons(); refresh(); };
+    BBCreator.onChange = () => { if (prev) prev(); buildAllGrids(); drawIcons(); refresh(); };
   }
-  $("go").addEventListener("click", () => start(S.a, S.b, S.seed));
-  $("again").addEventListener("click", () => start(P.a, P.b, P.seed));
-  $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.a, P.b, S.seed); });
+  $("go").addEventListener("click", () => start(S.mode === "1x1" ? [S.a, S.b] : S.picks.slice(), S.seed, S.mode));
+  $("again").addEventListener("click", () => start(P.names, P.seed, P.mode));
+  $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.names, S.seed, P.mode); });
   const back = () => { cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
   $("back").addEventListener("click", back); $("back2").addEventListener("click", back);
   $("pause").addEventListener("click", () => { paused = !paused; $("pause").setAttribute("aria-pressed", String(paused)); $("pause").textContent = paused ? "Seguir" : "Pausar"; });
