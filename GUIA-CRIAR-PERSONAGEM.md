@@ -66,12 +66,17 @@ entrar de verdade, registre do mesmo jeito num arquivo carregado pelo
 
 | Peça | Opções |
 |---|---|
-| `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes`, `vermelhos` (fundo preto, pupila vermelha), `amendoados` (femininos, cílios curtos; íris em `rosto.corOlhos`) |
-| `boca` | `sorriso`, `sorriso_lado`, `reta`, `dentes`, `aberta`, `presas`, `batom` |
-| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `cabelo_longo` (volumoso, descendo dos lados), `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos` |
-| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado`, `faixa_mecha` (faixa na `corDetalhe2` com mecha branca no meio) |
+| `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes`, `vermelhos` (fundo preto, pupila vermelha), `amendoados` (femininos, cílios curtos; íris em `rosto.corOlhos`), `brancos_angulares` (olho branco de máscara), `amarelos` (olho amarelo de raiva com sobrancelha pesada) |
+| `boca` | `sorriso`, `sorriso_lado`, `reta`, `seria`, `dentes`, `aberta`, `presas`, `batom` (`rosto.corBoca` muda a cor de `reta`/`seria`) |
+| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `cabelo_longo` (volumoso, descendo dos lados), `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos`, `mascara_morcego` (máscara grafite com queixo de pele), `mascara_domino` (domino menor, só nos olhos), `focinho_dentes` (focinho claro com dentes afiados), `focinho_presas` (testa de gorila + focinho com presas) |
+| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado`, `cabelo_curto` (franja curta), `faixa_mecha` (faixa na `corDetalhe2` com mecha branca no meio) |
+| `atras` + `corAtras` | peça atrás do corpo, presa na curva: `chifres`, `orelhas`, `antenas`, `orelhas_morcego` (orelhas saindo de trás da cabeça), `placas_dorsais` (placas no lado oposto ao olhar, seguindo a curva) |
 
-Chifres, orelhas e antenas nascem atrás da bolinha, presos na curva do corpo.
+Chifres, orelhas, antenas, orelhas de morcego e placas dorsais nascem atrás
+da bolinha, presos na curva do corpo. Exemplos completos: `personagem-batman.js`
+(máscara grafite + orelhas atrás), `personagem-lanterna.js` (domino menor +
+cabelo marrom), `personagem-godzilla.js` (focinho + placas dorsais) e
+`personagem-kong.js` (testa/focinho de gorila, sem orelha nem cabelo).
 Mantenha o desenho simples: uma ou duas marcas fortes reconhecem o personagem
 de relance, igual ao resto do elenco.
 
@@ -95,6 +100,14 @@ tabela. Sem parâmetro, vale o padrão equilibrado da escala do elenco
 | `transformacao` | **só na ULT**: forma maior temporária | `duracao` (10s), `tamanhoExtra` (22), `danoExtra` (0.5), `resistencia`, `cor`, `efeito` (outro golpe repetido) + `intervalo` |
 | `roubo_especial` | avança voando; ao encostar, causa dano, cura, **agarra** o inimigo e **rouba o especial dele** para usar uma vez | `dano` (10), `cura` (= dano), `cooldown`, `velocidade` (36), `agarrar` (0,8s), `fracaoDano` (0,7), `usarApos` (2s), `validade` (8s) |
 | `absorcao` | agarra o inimigo drenando vida e arremessa na parede no fim (pensado para ULT) | `duracao` (3s), `drenoPorSegundo` (4), `arremessoDano` (10), `tamanhoExtra: 0` = não fica maior |
+| `bumerangue` | projétil que vai e volta pro dono, acertando nas duas passagens | `dano` (7) por passagem, `velocidade`, `desenho: "morcego"` |
+| `fumaca` | some invulnerável e invisível e reaparece atrás do inimigo batendo | `dano` (14), `duracao` do sumiço (1,5s), `empurrao` |
+| `veiculo` | atravessa a arena em linha reta atropelando; se errar, explode em perseguidores | `dano` (25), `velocidade`, `empurrao`, `morcegos: true` + `morcegosDanoPorSegundo`/`morcegosDuracao` |
+| `construto` | punho gigante cai sobre o inimigo, achata e deixa lento | `dano` (16), `raio` (155), `queda` (0,45s), `lentidao`, `cor` |
+| `anel` | aura com anel gigante transparente em volta pulsando dano em área; não atira e é imune a empurrão (pensado para ULT) | `dano` por pulso (8), `duracao` (6s), `intervalo` (1s), `raio` (310), `empurrao`, `cor` |
+| `raio_continuo` | raio mirado que gira devagar atrás do inimigo (pensado para ULT) | `danoPorSegundo` (10), `duracao` (3s), `empurrao` por tique, `cor` |
+| `armadilha_explosiva` | voa em arco, explode em área e deixa uma casca no chão que atordoa quem passar | `dano` (14), `raio` (175), `voo` (0,55s), `cascaDuracao` (6s), `atordoa` (0,8s) |
+| `machadadas` | golpes em arco em sequência; absorve projétil de energia (e raio contínuo) e a próxima machadada sai com dano dobrado (pensado para ULT) | `dano` (12), `quantidade` (3), `intervalo` (0,75s), `raio` (310), `ultimoAtordoa` (1s) |
 
 Modificadores que combinam com qualquer golpe de dano:
 
@@ -103,6 +116,10 @@ Modificadores que combinam com qualquer golpe de dano:
 - `empurrao: 14` — joga o alvo para longe ao acertar.
 - `desenho: "carta"` — o tiro vira uma carta branca girando, com naipe na cor
   do golpe (dourada quando a passiva `sorte` acerta).
+- `carrega: 0.45` — aviso antes de o golpe sair (placas acendendo, anel
+  fechando); vale para qualquer golpe, ex. o Pulso Atômico do Godzilla.
+- `veneno: { chance: 0.6, danoPorSegundo: 4, duracao: 3 }` — ao acertar,
+  chance de deixar o inimigo irradiado/envenenado, perdendo vida no tempo.
 - `sequencia: 0.33` — os tiros saem um por um, a cada 0,33s, mirando de novo
   a cada tiro; `ultimoDano`/`ultimoEmpurrao` deixam o último mais forte
   (é assim que funciona a ULT Royal Flush do Gambit, em `personagem-gambit.js`).
@@ -137,6 +154,9 @@ nesse slot e limita ajudantes ativos a 4), senão a luta não acaba.
 | `sorte` | chance de o tiro virar crítico dourado | `chance` (0.15), `multiplicador` (2) |
 | `velocidade` | anda um pouco mais rápido que o padrão | `extra` (0.08 = +8%) |
 | `dreno_contato` | cura um valor fixo a cada golpe corpo a corpo que acerta (soco, contato, toque) | `valor` (1) |
+| `esquiva_primeira` | o primeiro golpe da luta não causa dano ("ele já tinha planejado") | `limiar` (4 = dano mínimo pra gastar a esquiva) |
+| `carga_tempo` | ganha dano conforme a luta dura | `aCada` (10s), `extra` (0,1 = +10% por nível), `maximo` (0,3) |
+| `furia_limiar` | abaixo de X% de vida, ganha dano e velocidade (e bate no peito) | `limiar` (0,5), `extra` (0,25), `velocidade` (0,25) |
 
 ## 5. Testar e equilibrar
 
@@ -156,10 +176,15 @@ nesse slot e limita ajudantes ativos a 4), senão a luta não acaba.
 ## 6. E o criador visual?
 
 Personagens feitos na base **ainda não** entram como rosto/habilidade
-misturável no criador visual — ele mistura os 12 do elenco oficial. É um
-passo futuro simples de documentar: registrar a descrição da base também na
-lista de habilidades do criador. Por enquanto, personagem da base luta
-normal nos seletores, inclusive contra personagens criados no criador.
+misturável no criador visual — ele mistura os 12 do elenco feito à mão
+(Homem de Ferro até Darkseid). Gambit, Vampira, Batman, Lanterna Verde,
+Godzilla e Kong lutam normal em todos os seletores (1x1, todos contra
+todos, 2x2, chefe e torneio), inclusive contra personagens criados no
+criador, mas os golpes deles não aparecem nos slots do criador: o criador
+reaproveita os hooks dos personagens de `chars.js`, e ligar a base nele é
+um passo futuro (registrar a descrição da base também na lista de
+habilidades do criador, com um adaptador próprio). O criador visual segue
+intacto, sem mudança de comportamento.
 
 
 ## 7. A mesma base no motor de vídeo (Python)

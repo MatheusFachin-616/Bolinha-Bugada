@@ -49,8 +49,9 @@ function Battle(nameA, nameB, SEED, mult) {
   const NAX0 = 12, NAY0 = 12, NAX1 = W - 12, NAY1 = H - 12;
   const BW = 16, WALL_HALF = 22, PU_R = 38;
   // ajuste fino por personagem so no modo 4 (medido em centenas de lutas; 1x1 intacto)
-  const MODE4_MULT = { ferro: 1.1, destino: 1.12, hulk: 0.98, wolverine: 1.02, aranha: 1.1, venom: 0.85, thor: 1.08, loki: 1.02, capitao: 0.88, caveira: 1.05, superman: 1.08, darkseid: 1.22, gambit: 1.05, vampira: 0.9 };
-  const MULT = names.map((k, i) => ((mult && mult[i]) || 1.0) * (N > 2 ? (MODE4_MULT[k] || 1) : 1));
+  const MODE4_MULT = { ferro: 1.1, destino: 1.12, hulk: 0.98, wolverine: 1.02, aranha: 1.1, venom: 0.85, thor: 1.08, loki: 1.02, capitao: 0.88, caveira: 1.05, superman: 1.08, darkseid: 1.22, gambit: 1.05, vampira: 0.9, batman: 0.92, lanterna: 1.0, godzilla: 1.35, kong: 1.35 };
+  // MODE4_MULT e calibracao do FFA/2x2; o chefe tem calibracao propria (BB_CHEFE)
+  const MULT = names.map((k, i) => ((mult && mult[i]) || 1.0) * (N > 2 && E.mode !== "chefe" ? (MODE4_MULT[k] || 1) : 1));
   if (CHEFE) MULT[3] *= CHEFE.dano;
   const MAXHP = 200;
   const MODE4_DMG = 0.72;  // dano global do modo 4 (ajuste de duracao sem mexer no 1x1)

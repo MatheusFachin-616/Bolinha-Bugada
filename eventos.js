@@ -22,7 +22,8 @@ const BB_EVENTOS = {
   chanceThanos: 0.015,
   // elenco que pode sair do portal (sem duplicar quem ja esta lutando)
   elencoPortal: ["ferro", "destino", "hulk", "wolverine", "aranha", "venom",
-    "thor", "loki", "capitao", "caveira", "superman", "darkseid", "gambit", "vampira"],
+    "thor", "loki", "capitao", "caveira", "superman", "darkseid", "gambit", "vampira",
+    "batman", "lanterna", "godzilla", "kong"],
   portalSegundos: 10,
   thanosSegundos: 12,
 };

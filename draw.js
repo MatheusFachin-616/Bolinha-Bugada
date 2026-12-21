@@ -653,6 +653,7 @@ function drawFrame(E, ctx, view) {
   for (const b of order_) {
     if (b.dead || (celebrating && b === E.winner)) continue;
     const o = E.foe_of(b), ang = atan2(o.y - b.y, o.x - b.x);
+    if (E.end_f === null && E.hook(b, "oculto")) { E.hook(b, "aura", ctx, dr, b.x, b.y); E.hook(b, "overlay", ctx, dr, b.x, b.y); continue; }
     const spr = ball_spr(E, b, ang); let bx = b.x, by = b.y, sc = 1;
     const air_ = (E.hook(b, "air") || 0) + (b.lift || 0);
     if (air_ > 1) { sc = 1 + air_ / 220; dr.ellipse([bx - b.r * 0.9, by - b.r * 0.35 + b.r * 0.6, bx + b.r * 0.9, by + b.r * 0.35 + b.r * 0.6], [5, 6, 8]); by -= air_; }

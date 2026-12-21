@@ -19,11 +19,23 @@
 // Tipos de golpe (normal, especial e ULT): "tiro", "perseguidor", "rajada",
 // "soco", "area", "escudo", "cura", "lentidao", "aliado", "transformacao"
 // (esta ultima so na ULT), "roubo_especial" (avanca, agarra e rouba o
-// especial do inimigo para usar uma vez) e "absorcao" (agarra drenando vida
-// e arremessa no fim). Passivas: "regeneracao", "furia",
-// "escudo_periodico", "desvio", "resistencia", "roubo_de_vida", "carga_ult",
-// "sorte" (chance de tiro critico dourado), "velocidade" (anda mais rapido)
-// e "dreno_contato" (cura um valor fixo a cada golpe corpo a corpo).
+// especial do inimigo para usar uma vez), "absorcao" (agarra drenando vida
+// e arremessa no fim), "bumerangue" (vai e volta acertando nas duas
+// passagens), "fumaca" (some invulneravel e reaparece atras do inimigo
+// batendo), "veiculo" (atravessa a arena atropelando; se errar, explode em
+// perseguidores), "construto" (punho gigante cai sobre o inimigo),
+// "anel" (aura com anel em volta pulsando dano em area, sem atirar),
+// "raio_continuo" (raio mirado por alguns segundos) e "machadadas"
+// (golpes em arco em sequencia, absorvendo projetil de energia) e
+// "armadilha_explosiva" (explode em area e deixa casca que atordoa).
+// Qualquer golpe aceita "carrega" (segundos de aviso antes de sair) e
+// "veneno" ({chance, danoPorSegundo, duracao}) ao acertar.
+// Passivas: "regeneracao", "furia", "escudo_periodico", "desvio",
+// "resistencia", "roubo_de_vida", "carga_ult", "sorte" (chance de tiro
+// critico dourado), "velocidade" (anda mais rapido), "dreno_contato" (cura
+// um valor fixo a cada golpe corpo a corpo), "esquiva_primeira" (o primeiro
+// golpe da luta nao causa dano), "carga_tempo" (+dano a cada X segundos de
+// luta, com teto) e "furia_limiar" (+dano e velocidade abaixo de X% de vida).
 // Parametros comuns: nome, dano, cooldown (s, no especial), velocidade, cor,
 // quantidade, raio, duracao (s), empurrao, lentidao (s), roubo (0 a 1),
 // desenho: "carta" (projetil carta girando), sequencia (s entre tiros),
@@ -62,6 +74,14 @@ const BB_BASE_GOLPES = {
   transformacao: "transformacao", transformar: "transformacao", forma: "transformacao",
   roubo_especial: "roubo_especial", toque: "roubo_especial", absorver: "roubo_especial", copiar_especial: "roubo_especial",
   absorcao: "absorcao", agarrar_dreno: "absorcao", dreno_agarrado: "absorcao",
+  bumerangue: "bumerangue", boomerang: "bumerangue",
+  fumaca: "fumaca", sumico: "fumaca", teleporte_atras: "fumaca",
+  veiculo: "veiculo", atropelamento: "veiculo",
+  construto: "construto", punho: "construto",
+  anel: "anel", aura: "anel", aura_pulsante: "anel",
+  raio_continuo: "raio_continuo", raio: "raio_continuo", bafo: "raio_continuo",
+  armadilha_explosiva: "armadilha_explosiva", banana: "armadilha_explosiva",
+  machadadas: "machadadas", machado: "machadadas", golpes_em_arco: "machadadas",
 };
 const BB_BASE_PASSIVAS = {
   regeneracao: "regeneracao", regen: "regeneracao",
@@ -74,6 +94,9 @@ const BB_BASE_PASSIVAS = {
   sorte: "sorte", critico: "sorte",
   velocidade: "velocidade", rapido: "velocidade",
   dreno_contato: "dreno_contato", dreno: "dreno_contato",
+  esquiva_primeira: "esquiva_primeira", preparo: "esquiva_primeira",
+  carga_tempo: "carga_tempo", rei: "carga_tempo",
+  furia_limiar: "furia_limiar", furia_primitiva: "furia_limiar",
 };
 
 // ---------- especiais roubaveis do elenco feito a mao (chars.js) ----------
@@ -130,13 +153,24 @@ function bbBasePassivas(cfg) {
 // ---------- rosto simples por descricao ----------
 // olhos: bravos | redondos | lentes | fechados | brilhantes | vermelhos
 //        (fundo preto, pupila vermelha) | amendoados (femininos, cilios
-//        curtos; iris na cor de rosto.corOlhos)
-// boca:  sorriso | sorriso_lado | reta | dentes | aberta | presas | batom
+//        curtos; iris na cor de rosto.corOlhos) | brancos_angulares (olho
+//        branco de mascara) | amarelos (olho amarelo de raiva, com
+//        sobrancelha pesada)
+// boca:  sorriso | sorriso_lado | reta | seria | dentes | aberta | presas |
+//        batom   (rosto.corBoca muda a cor de reta/seria)
 // detalhe (na cor secundaria): nenhum | cabelo | cabelo_longo (volumoso,
 //        descendo dos lados) | faixa | mascara | capuz | chifres | orelhas |
-//        antenas | estrela | espinhos
+//        antenas | estrela | espinhos | mascara_morcego (mascara grafite com
+//        queixo de pele, padrao Wolverine recolorido) | mascara_domino
+//        (domino menor, so nos olhos) | focinho_dentes (focinho claro com
+//        dentes afiados) | focinho_presas (testa de gorila + focinho com
+//        presas pra cima)
 // detalhe2 + corDetalhe2: segunda peca por cima (cabelo_espetado |
-//        faixa_mecha: faixa na corDetalhe2 com mecha branca no meio)
+//        cabelo_curto: franja curta | faixa_mecha: faixa na corDetalhe2 com
+//        mecha branca no meio)
+// atras + corAtras: peca atras do corpo, presa na curva (chifres | orelhas |
+//        antenas | orelhas_morcego: orelhas saindo de tras da cabeca |
+//        placas_dorsais: placas no lado oposto ao olhar, seguindo a curva)
 // Tambem aceita rosto como funcao (d, P, q, cores) para desenho livre.
 function bbBaseFace(rosto, cor, sec) {
   const det = sec || bbBaseDetail(cor);
@@ -144,7 +178,10 @@ function bbBaseFace(rosto, cor, sec) {
   const olhos = bbBaseNorm(rosto.olhos || "bravos"), boca = bbBaseNorm(rosto.boca || "sorriso");
   const detalhe = bbBaseNorm(rosto.detalhe || "nenhum");
   const detalhe2 = bbBaseNorm(rosto.detalhe2 || "nenhum");
+  const atras = bbBaseNorm(rosto.atras || "nenhum");
+  const corAtras = rosto.corAtras ? bbBaseCor(rosto.corAtras, det) : det;
   const escuro = [22, 24, 34];
+  const corBoca = rosto.corBoca ? bbBaseCor(rosto.corBoca, escuro) : escuro;
   const face = (d, P, q) => {
     const b = (x0, y0, x1, y1) => [...P(x0, y0), ...P(x1, y1)];
     if (detalhe === "cabelo") {
@@ -165,11 +202,43 @@ function bbBaseFace(rosto, cor, sec) {
       d.chord(b(-58, -94, 58, 25), 180, 360, det);
       for (const sx of [-1, 1])
         d.polygon([P(sx * 56, -32), P(sx * 54, 31), P(sx * 43, 40), P(sx * 40, 9), P(sx * 43, -13), P(sx * 40, -29)], det);
+    } else if (detalhe === "mascara_morcego") {
+      // mascara grafite (cor secundaria) com queixo de pele: wolv_face recolorido
+      d.chord(b(-46, -40, 46, 64), 0, 180, cor);
+      d.rect(b(-46, 10, 46, 14), cor);
+      for (const sx of [-1, 1]) d.polygon([P(sx * 46, 6), P(sx * 30, 10), P(sx * 26, 36), P(sx * 38, 44), P(sx * 48, 26)], bbBaseShade(det, 0.62));
+      d.chord(b(-60, -76, 60, 40), 180, 360, det); d.rect(b(-60, -18, 60, 10), det);
+      for (const sx of [-1, 1])
+        d.polygon([P(sx * 4, -2), P(sx * 22, -14), P(sx * 44, -60), P(sx * 58, -70), P(sx * 50, -30), P(sx * 40, 4), P(sx * 14, 8)], bbBaseShade(det, 0.55));
+    } else if (detalhe === "mascara_domino") {
+      // domino menor, so nos olhos, pontas laterais e recorte no nariz
+      d.polygon([P(-49, -7), P(-42, -21), P(-18, -25), P(-5, -18), P(0, -12), P(5, -18),
+                 P(18, -25), P(42, -21), P(49, -7), P(39, 7), P(16, 11), P(5, 5),
+                 P(0, 9), P(-5, 5), P(-16, 11), P(-39, 7)], det, bbBaseShade(det, 0.62), Lq(q, 3));
+    } else if (detalhe === "focinho_dentes" || detalhe === "focinho_presas") {
+      const focinho = bbBaseTint(cor, 0.38), nariz = bbBaseShade(cor, 0.45);
+      if (detalhe === "focinho_presas") {
+        // testa de gorila (cor secundaria), sem orelha/cabelo
+        d.rrect(b(-46, -36, 46, -6), Lq(q, 10), det);
+        for (const sx of [-1, 1]) d.polygon([P(sx * 44, -28), P(sx * 8, -14), P(sx * 8, -4), P(sx * 42, -10)], bbBaseShade(det, 0.8));
+      }
+      d.rrect(b(-40, 4, 40, 48), Lq(q, 14), focinho);
+      for (const sx of [-1, 1]) d.ellipse(b(sx * 15 - 6, 10, sx * 15 + 6, 20), nariz);
+      if (detalhe === "focinho_dentes") {
+        d.polygon([P(-36, 22), P(36, 22), P(28, 44), P(-28, 44)], bbBaseShade(cor, 0.4));
+        for (let i = 0; i < 5; i++) { const x = -30 + i * 13; d.polygon([P(x, 24), P(x + 11, 24), P(x + 5.5, 40)], [245, 245, 240]); }
+      } else {
+        for (const sx of [-1, 1]) d.polygon([P(sx * 23, 46), P(sx * 35, 46), P(sx * 29, 24)], [245, 245, 240]);
+        d.line([P(-30, 45), P(30, 45)], bbBaseShade(cor, 0.5), Lq(q, 5));
+      }
     } else if (detalhe === "estrela") {
       const pts = []; for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, rr = k % 2 ? 8 : 19; pts.push(P(cos(a) * rr, -40 + sin(a) * rr)); }
       d.polygon(pts, det, bbBaseShade(det, 0.7), 1);
     }
-    if (detalhe2 === "cabelo_espetado") {
+    if (detalhe2 === "cabelo_curto") {
+      d.chord(b(-62, -92, 62, -6), 180, 360, det2);
+      d.polygon([P(-60, -38), P(-40, -26), P(-18, -40), P(4, -28), P(26, -42), P(46, -28), P(60, -38), P(60, -54), P(-60, -54)], det2);
+    } else if (detalhe2 === "cabelo_espetado") {
       d.polygon([P(-50, -34), P(-46, -52), P(-30, -42), P(-20, -56), P(-6, -44), P(6, -58), P(18, -44), P(32, -54), P(42, -42), P(50, -50), P(50, -34)], det2);
     } else if (detalhe2 === "faixa_mecha") {
       // faixa na testa (corDetalhe2) com mecha branca caindo no meio;
@@ -202,9 +271,14 @@ function bbBaseFace(rosto, cor, sec) {
         for (const [lx, ly] of [[37, -12], [32, -16]])
           d.line([P(sx * lx, ly), P(sx * (lx + 3), ly - 3)], [40, 26, 18], Lq(q, 3));
         d.line([P(sx * 11, -20), P(sx * 24, -23), P(sx * 36, -19)], bbBaseShade(det, 0.85), Lq(q, 3));
+      } else if (olhos === "brancos_angulares") {
+        d.polygon([P(sx * 7, -9), P(sx * 21, -16), P(sx * 37, -12), P(sx * 35, -2), P(sx * 19, 3), P(sx * 9, 0)], [250, 252, 255]);
+      } else if (olhos === "amarelos") {
+        d.polygon([P(sx * 42, -26), P(sx * 10, -14), P(sx * 10, -4), P(sx * 40, -10)], bbBaseShade(cor, 0.42));
+        d.ellipse(b(sx * 26 - 8, -18, sx * 26 + 8, -2), rosto.corOlhos ? bbBaseCor(rosto.corOlhos, [255, 210, 60]) : [255, 210, 60]);
       } else if (olhos === "redondos") {
         d.ellipse(b(sx * 22 - 12, -26, sx * 22 + 12, 4), [255, 255, 255]);
-        d.ellipse(b(sx * 22 - 5.5, -16, sx * 22 + 5.5, -4), escuro);
+        d.ellipse(b(sx * 22 - 5.5, -16, sx * 22 + 5.5, -4), rosto.corOlhos ? bbBaseCor(rosto.corOlhos, escuro) : escuro);
         d.ellipse(b(sx * 22 - 2, -14, sx * 22 + 2, -9), [255, 255, 255]);
       } else { // bravos (padrao do elenco)
         d.polygon([P(sx * 36, -32), P(sx * 8, -20), P(sx * 8, -13), P(sx * 34, -19)], escuro);
@@ -212,10 +286,12 @@ function bbBaseFace(rosto, cor, sec) {
         d.ellipse(b(sx * 22 - 4.5, -12, sx * 22 + 4.5, -2), escuro);
       }
     }
-    // boca
-    if (boca === "batom") d.arc(b(-16, 14, 16, 38), 20, 160, [185, 40, 70], Lq(q, 4));
+    // boca (focinho_dentes/focinho_presas ja desenham a propria boca)
+    if (detalhe === "focinho_dentes" || detalhe === "focinho_presas") { /* sem boca extra */ }
+    else if (boca === "seria") d.line([P(-12, 30), P(0, 26), P(12, 30)], corBoca, Lq(q, 4));
+    else if (boca === "batom") d.arc(b(-16, 14, 16, 38), 20, 160, [185, 40, 70], Lq(q, 4));
     else if (boca === "sorriso_lado") d.line([P(-13, 24), P(4, 29), P(15, 21)], [120, 70, 45], Lq(q, 4));
-    else if (boca === "reta") d.line([P(-14, 26), P(14, 26)], escuro, Lq(q, 5));
+    else if (boca === "reta") d.line([P(-16, 28), P(16, 28)], corBoca, Lq(q, 4));
     else if (boca === "aberta") { d.ellipse(b(-17, 12, 17, 42), [90, 20, 25]); d.ellipse(b(-10, 28, 10, 40), [200, 80, 90]); }
     else if (boca === "dentes" || boca === "presas") {
       d.rrect(b(-28, 14, 28, 40), Lq(q, 8), [80, 18, 28]);
@@ -224,16 +300,32 @@ function bbBaseFace(rosto, cor, sec) {
     } else d.arc(b(-20, 6, 20, 38), 20, 160, escuro, Lq(q, 5)); // sorriso
   };
   let behind = null;
-  if (detalhe === "chifres") behind = (d, P) => {
+  const pecaAtras = atras !== "nenhum" ? atras : detalhe;
+  if (pecaAtras === "orelhas_morcego") behind = (d, P) => {
+    // orelhas grafite com contorno branco, saindo de tras da cabeca
+    for (const sx of [-1, 1])
+      d.polygon([P(sx * 14, -30), P(sx * 34, -86), P(sx * 46, -20)], corAtras, [250, 250, 255], 3);
+  };
+  else if (pecaAtras === "placas_dorsais") behind = (d, P, q, ang) => {
+    // placas no lado oposto ao olhar, seguindo a curva do corpo
+    const tras = (ang || 0) + PI;
+    for (const [off, h, w] of [[-0.95, 34, 17], [-0.5, 46, 21], [0, 52, 23], [0.5, 46, 21], [0.95, 34, 17]]) {
+      const a = tras + off, ux = cos(a), uy = sin(a), px = -uy, py = ux;
+      const bx = ux * 46, by = uy * 46;
+      d.polygon([P(bx + px * w, by + py * w), P(ux * (46 + h), uy * (46 + h)), P(bx - px * w, by - py * w)],
+        corAtras, [250, 250, 255], 2.5);
+    }
+  };
+  else if (pecaAtras === "chifres") behind = (d, P) => {
     for (const sx of [-1, 1]) d.polygon([P(sx * 24, -42), P(sx * 50, -104), P(sx * 60, -106), P(sx * 44, -36)], det, bbBaseShade(det, 0.7), 1);
   };
-  else if (detalhe === "orelhas") behind = (d, P) => {
+  else if (pecaAtras === "orelhas") behind = (d, P) => {
     for (const sx of [-1, 1]) {
       d.polygon([P(sx * 30, -34), P(sx * 52, -92), P(sx * 64, -88), P(sx * 54, -24)], det, bbBaseShade(det, 0.7), 1);
       d.polygon([P(sx * 40, -38), P(sx * 52, -76), P(sx * 58, -74), P(sx * 50, -32)], bbBaseTint(det, 0.35));
     }
   };
-  else if (detalhe === "antenas") behind = (d, P, q) => {
+  else if (pecaAtras === "antenas") behind = (d, P, q) => {
     for (const sx of [-1, 1]) {
       d.line([P(sx * 18, -52), P(sx * 34, -92)], det, Lq(q, 5));
       d.ellipse([...P(sx * 34 - 9, -104), ...P(sx * 34 + 9, -86)], det);
@@ -295,6 +387,14 @@ function criarPersonagem(cfg) {
   // corpo=true: golpe corpo a corpo (soco, contato, toque) -> passiva dreno_contato
   function posDano(E, me, alvo, dd, golpe, ang, corpo = false) {
     if (!dd || !alvo || alvo.dead) return;
+    if (golpe.veneno && alvo.main && E.rng.random() < (golpe.veneno.chance ?? 0.4)) {
+      const stv = estado(me);
+      stv.venenos = stv.venenos.filter(v => v.alvo !== alvo);
+      stv.venenos.push({ alvo, ate: E.f + round((golpe.veneno.duracao ?? 3) * E.FPS),
+        prox: E.f + round(0.5 * E.FPS), dps: golpe.veneno.danoPorSegundo ?? 2,
+        cor: bbBaseCor(golpe.veneno.cor, [90, 220, 255]) });
+      stv.stats.venenos++;
+    }
     if (golpe.roubo) E.heal(me, dd * golpe.roubo);
     if (corpo) { const stc = estado(me); if (stc && stc.stats) stc.stats.corpo++; for (const p of passivas) if (p.tipo === "dreno_contato") E.heal(me, p.valor ?? 1); }
     if (golpe.lentidao && alvo.main) alvo.slow = max(alvo.slow, golpe.lentidao * E.FPS);
@@ -383,6 +483,272 @@ function criarPersonagem(cfg) {
     }
     E.ev(golpe.som || "summon", me.x);
   }
+  // ---------- golpes novos: entidades proprias da base ----------
+  // dano com esquiva opcional + numero na tela + efeitos do posDano
+  function causar(E, me, u, dano, golpe, ang, corpo = false, esquiva = true) {
+    if (!u || u.dead || E.end_f !== null) return 0;
+    if (esquiva && u.main && E.try_dodge(u, "base_" + golpe.tipo)) return 0;
+    const dd = E.damage(u, dano, u.x, u.y, COLOR, ["path", E.histOf(me), COLOR]);
+    if (u.main && dd) E.float_text(u, `-${round(dd)}`, bbBaseTint(cor, 0.45));
+    posDano(E, me, u, dd, golpe, ang, corpo);
+    return dd;
+  }
+  const transparente = (() => { let cv = null; return () => cv || (cv = mkCanvas(4, 4)); })();
+  function atordoar(E, me, foe, segundos) {
+    if (!foe || foe.dead || !foe.main) return;
+    if (!foe.frozen) foe.saved_v = [foe.vx, foe.vy];
+    foe.frozen = max(foe.frozen, round(segundos * E.FPS));
+    foe.vx = foe.vy = 0;
+    foe.frozen_spr = transparente; // sem gelo: as estrelinhas vao no draw_top
+    estado(me).atordoados.push({ alvo: foe, ate: E.f + round(segundos * E.FPS) });
+    estado(me).stats.atordoamentos++;
+  }
+  function desenharMorcego(dr, x, y, esc, col, flap) {
+    const w = 26 * esc, h = (10 + flap * 6) * esc;
+    dr.polygon([[x, y], [x - w, y - h], [x - w * 0.55, y + 2 * esc], [x - w * 0.3, y - 4 * esc]], col);
+    dr.polygon([[x, y], [x + w, y - h], [x + w * 0.55, y + 2 * esc], [x + w * 0.3, y - 4 * esc]], col);
+    dr.ellipse([x - 6 * esc, y - 5 * esc, x + 6 * esc, y + 7 * esc], col);
+  }
+  // bumerangue: vai, acerta, volta pro dono acertando de novo
+  function lancarBumerangue(E, me, golpe, mult, ox, oy) {
+    const ang = mirar(E, me, ox, oy), vel = golpe.velocidade ?? 31;
+    estado(me).entidades.push({ tipo: "bumerangue", golpe, mult, t: 0, fase: "ida",
+      x: ox + cos(ang) * me.r * 0.8, y: oy + sin(ang) * me.r * 0.8,
+      vx: cos(ang) * vel, vy: sin(ang) * vel, rot: ang, hit: new Set(), path: [] });
+    E.ev(golpe.som || "throw", ox);
+  }
+  // fumaca: some invulneravel/invisivel e reaparece atras do inimigo batendo
+  function iniciarFumaca(E, me, golpe, mult) {
+    const st = estado(me);
+    st.fumaca = { ate: E.f + round((golpe.duracao ?? 1.5) * E.FPS), golpe, mult };
+    me.nomove = me.nocollide = true;
+    E.burst(me.x, me.y, 34, [120, 125, 145], 3, 11, 24);
+    E.rings.push([me.x, me.y, me.r, 10, 16, [150, 155, 175]]);
+    E.ev(golpe.som || "pu_teleporte", me.x);
+  }
+  function sairDaFumaca(E, me) {
+    const st = estado(me), { golpe, mult } = st.fumaca;
+    st.fumaca = null; me.nomove = me.nocollide = false;
+    const foe = E.foe_of(me);
+    E.burst(me.x, me.y, 26, [120, 125, 145], 3, 10, 20);
+    if (!foe || foe.dead || E.end_f !== null) return;
+    const sp = hypot(foe.vx, foe.vy);
+    const dir = sp > 2 ? atan2(foe.vy, foe.vx) : atan2(foe.y - me.y, foe.x - me.x);
+    me.x = clamp(foe.x - cos(dir) * (me.r + foe.r + 8), E.AX0 + me.r, E.AX1 - me.r);
+    me.y = clamp(foe.y - sin(dir) * (me.r + foe.r + 8), E.AY0 + me.r, E.AY1 - me.r);
+    E.launch(me, dir, E.BASE_SPEED);
+    E.burst(me.x, me.y, 30, [90, 95, 120], 3, 11, 20);
+    E.add_slash(foe.x, foe.y, dir + PI / 2, 150, 3, 12, true);
+    const dd = causar(E, me, foe, (golpe.dano ?? 14) * mult, golpe, dir, true);
+    if (dd) st.stats.fumacaAcertos++;
+    E.shake = max(E.shake, 10); E.ev("slash", foe.x);
+  }
+  // veiculo: atravessa a arena em linha reta; se errar, explode em perseguidores
+  function lancarVeiculo(E, me, golpe, mult) {
+    const foe = E.foe_of(me), ang = atan2(foe.y - me.y, foe.x - me.x);
+    let t = 0; // comeca na borda da arena, na linha do inimigo
+    while (t < 2400) { const x = foe.x - cos(ang) * t, y = foe.y - sin(ang) * t;
+      if (x < E.AX0 - 90 || x > E.AX1 + 90 || y < E.AY0 - 90 || y > E.AY1 + 90) break; t += 30; }
+    estado(me).entidades.push({ tipo: "veiculo", golpe, mult, ang, acertou: false, hit: new Set(),
+      x: foe.x - cos(ang) * t, y: foe.y - sin(ang) * t,
+      vx: cos(ang) * (golpe.velocidade ?? 36), vy: sin(ang) * (golpe.velocidade ?? 36), path: [] });
+    E.ev(golpe.som || "dash", me.x);
+  }
+  // construto: punho gigante cai sobre o inimigo, achata e deixa lento
+  function lancarConstruto(E, me, golpe, mult) {
+    const foe = E.foe_of(me);
+    estado(me).entidades.push({ tipo: "construto", golpe, mult, t: 0,
+      queda: round((golpe.queda ?? 0.45) * E.FPS), x: foe.x, y: foe.y });
+    E.ev(golpe.som || "charge", foe.x);
+  }
+  // armadilha explosiva: voa em arco, explode e deixa a casca no chao
+  function lancarArmadilha(E, me, golpe, mult) {
+    const foe = E.foe_of(me);
+    estado(me).entidades.push({ tipo: "banana", golpe, mult, t: 0,
+      dur: round((golpe.voo ?? 0.55) * E.FPS),
+      x0: me.x, y0: me.y, tx: foe.x, ty: foe.y, x: me.x, y: me.y, rot: 0 });
+    E.ev(golpe.som || "throw", me.x);
+  }
+  function tickEntidades(E, me) {
+    const st = estado(me), f = E.f;
+    for (const e of st.entidades.slice()) {
+      const g = e.golpe, tirar = () => st.entidades.splice(st.entidades.indexOf(e), 1);
+      if (e.tipo === "bumerangue") {
+        e.t++; e.rot += 0.5; e.path.push([f, e.x, e.y]);
+        if (e.fase === "ida" && e.t >= (g.ida ?? 15)) { e.fase = "volta"; e.hit = new Set(); }
+        if (e.fase === "volta") {
+          const a = atan2(me.y - e.y, me.x - e.x);
+          e.vx += cos(a) * 5.4; e.vy += sin(a) * 5.4;
+          const sp = hypot(e.vx, e.vy) || 1, vmax = g.velocidadeVolta ?? 35;
+          if (sp > vmax) { e.vx *= vmax / sp; e.vy *= vmax / sp; }
+          if (e.t > 20 && hypot(me.x - e.x, me.y - e.y) < me.r + 22) { tirar(); continue; }
+        }
+        e.x += e.vx; e.y += e.vy;
+        for (const u of E.enemies(me.team)) {
+          if (e.hit.has(u) || hypot(e.x - u.x, e.y - u.y) > u.r + (g.raio ?? 30)) continue;
+          e.hit.add(u);
+          if (causar(E, me, u, (g.dano ?? 7) * e.mult, g, atan2(e.vy, e.vx))) st.stats.bumerangueAcertos++;
+          E.burst(e.x, e.y, 14, COLOR, 3, 10, 12); E.ev("rockhit", e.x);
+        }
+        if (e.t > 110) tirar();
+      } else if (e.tipo === "veiculo") {
+        e.path.push([f, e.x, e.y]); e.x += e.vx; e.y += e.vy;
+        if (f % 2 === 0) E.parts.push([e.x - e.vx * 1.6, e.y - e.vy * 1.6, -e.vx * 0.1, -e.vy * 0.1, 12, [255, 200, 80]]);
+        for (const u of E.enemies(me.team)) {
+          if (e.hit.has(u) || hypot(e.x - u.x, e.y - u.y) > u.r + 58) continue;
+          e.hit.add(u);
+          if (causar(E, me, u, (g.dano ?? 25) * e.mult, g, e.ang)) { e.acertou = true; st.stats.veiculoAcertos++; }
+          E.shake = max(E.shake, 16); E.ev("slam_hit", u.x);
+        }
+        if (e.x < E.AX0 - 110 || e.x > E.AX1 + 110 || e.y < E.AY0 - 110 || e.y > E.AY1 + 110) {
+          tirar();
+          E.burst(clamp(e.x, E.AX0, E.AX1), clamp(e.y, E.AY0, E.AY1), 40, [255, 180, 80], 4, 15, 22);
+          E.ev("explode", e.x);
+          if (!e.acertou && g.morcegos) { // errou: explode em morcegos perseguidores
+            st.entidades.push({ tipo: "morcegos", golpe: g, mult: e.mult,
+              x: clamp(e.x, E.AX0 + 40, E.AX1 - 40), y: clamp(e.y, E.AY0 + 40, E.AY1 - 40),
+              ate: f + round((g.morcegosDuracao ?? 3) * E.FPS), prox: f + 15 });
+            st.stats.morcegosSoltos++;
+          }
+        }
+      } else if (e.tipo === "morcegos") {
+        const foe = E.foe_of(me);
+        if (f >= e.ate || !foe || foe.dead) { tirar(); continue; }
+        const a = atan2(foe.y - e.y, foe.x - e.x), d = hypot(foe.x - e.x, foe.y - e.y);
+        if (d > foe.r + 30) { e.x += cos(a) * 19; e.y += sin(a) * 19; }
+        else { e.x += (foe.x - e.x) * 0.2; e.y += (foe.y - e.y) * 0.2; }
+        if (f >= e.prox && d < foe.r + 190) {
+          e.prox = f + round(0.5 * E.FPS);
+          causar(E, me, foe, (g.morcegosDanoPorSegundo ?? 3) / 2 * e.mult, g, a, false, false);
+          st.stats.morcegosTicks++;
+        }
+      } else if (e.tipo === "construto") {
+        const foe = E.foe_of(me);
+        if (foe && !foe.dead) { e.x += (foe.x - e.x) * 0.16; e.y += (foe.y - e.y) * 0.16; }
+        if (++e.t >= e.queda) {
+          tirar();
+          E.rings.push([e.x, e.y, 30, 16, 16, bbBaseCor(g.cor, COLOR)]);
+          E.burst(e.x, e.y, 40, bbBaseCor(g.cor, COLOR), 4, 15, 20);
+          E.add_crater(e.x, e.y, 62); E.shake = max(E.shake, 16); E.ev("slam_hit", e.x);
+          for (const u of E.enemies(me.team)) {
+            if (hypot(u.x - e.x, u.y - e.y) > (g.raio ?? 155) + u.r * 0.5) continue;
+            if (causar(E, me, u, (g.dano ?? 16) * e.mult, g, atan2(u.y - e.y, u.x - e.x))) st.stats.construtoAcertos++;
+          }
+        }
+      } else if (e.tipo === "banana") {
+        e.t++; e.rot += 0.42;
+        const k = min(1, e.t / e.dur);
+        e.x = e.x0 + (e.tx - e.x0) * k; e.y = e.y0 + (e.ty - e.y0) * k;
+        if (k >= 1) {
+          tirar();
+          E.rings.push([e.x, e.y, 26, 15, 16, [255, 210, 80]]);
+          E.burst(e.x, e.y, 42, [255, 210, 80], 4, 15, 20);
+          E.add_crater(e.x, e.y, 56); E.shake = max(E.shake, 14); E.ev("explode", e.x);
+          for (const u of E.enemies(me.team)) {
+            if (hypot(u.x - e.x, u.y - e.y) > (g.raio ?? 175) + u.r * 0.5) continue;
+            if (causar(E, me, u, (g.dano ?? 14) * e.mult, g, atan2(u.y - e.y, u.x - e.x))) st.stats.bananaAcertos++;
+          }
+          st.entidades.push({ tipo: "casca", golpe: g, mult: e.mult, x: e.x, y: e.y,
+            armadaEm: f + 12, ate: f + round((g.cascaDuracao ?? 6) * E.FPS) });
+        }
+      } else if (e.tipo === "casca") {
+        if (f >= e.ate) { tirar(); continue; }
+        if (f < e.armadaEm) continue;
+        const u = E.enemies(me.team).find(u => u.main && hypot(u.x - e.x, u.y - e.y) < u.r + 34);
+        if (u) {
+          tirar(); atordoar(E, me, u, g.atordoa ?? 0.8); st.stats.cascaAcertos++;
+          E.burst(u.x, u.y, 24, [255, 225, 110], 3, 11, 16); E.ev("web_hit", u.x);
+        }
+      }
+    }
+    // veneno aplicado (irradiado etc.)
+    for (const v of st.venenos.slice()) {
+      if (f >= v.ate || v.alvo.dead || E.end_f !== null) { st.venenos.splice(st.venenos.indexOf(v), 1); continue; }
+      if (f % 4 === 0) E.parts.push([v.alvo.x + E.rng.uniform(-v.alvo.r, v.alvo.r) * 0.7,
+        v.alvo.y + E.rng.uniform(-v.alvo.r, v.alvo.r) * 0.7, 0, -2, 12, v.cor]);
+      if (f >= v.prox) {
+        v.prox = f + round(0.5 * E.FPS);
+        causar(E, me, v.alvo, v.dps / 2, { tipo: "veneno" }, null, false, false);
+      }
+    }
+    // limpa o sprite transparente do atordoamento quando ele acaba
+    for (const a of st.atordoados.slice())
+      if (f >= a.ate) { if (a.alvo.frozen_spr === transparente) a.alvo.frozen_spr = null;
+        st.atordoados.splice(st.atordoados.indexOf(a), 1); }
+  }
+  function desenharEntidades(E, me, ctx, dr, camada) {
+    const st = estado(me);
+    if (!st) return;
+    for (const e of st.entidades) {
+      const g = e.golpe;
+      if (camada === "under") {
+        if (e.tipo === "construto") {
+          const k = e.t / e.queda, rr = (g.raio ?? 155) * (0.4 + 0.6 * k);
+          dr.ellipse([e.x - rr, e.y - rr, e.x + rr, e.y + rr], null, bbBaseCor(g.cor, COLOR), 4);
+          dr.ellipse([e.x - rr * k, e.y - rr * k, e.x + rr * k, e.y + rr * k], [...bbBaseCor(g.cor, COLOR), 70]);
+        } else if (e.tipo === "casca") {
+          const pisca = e.ate - E.f < E.FPS && ((E.f / 3) | 0) % 2;
+          if (!pisca) for (let j = 0; j < 4; j++) {
+            const a = j * PI / 2 + 0.5;
+            dr.line([[e.x, e.y], [e.x + cos(a) * 34, e.y + sin(a) * 34 - 8]], [255, 215, 60], 9, "round");
+          }
+          dr.ellipse([e.x - 10, e.y - 8, e.x + 10, e.y + 8], [240, 190, 50]);
+        } else if (e.tipo === "banana") {
+          const k = min(1, e.t / e.dur);
+          dr.ellipse([e.tx - 46, e.ty - 16, e.tx + 46, e.ty + 16], [0, 0, 0, 90]);
+          dr.ellipse([e.tx - 46 * k, e.ty - 16 * k, e.tx + 46 * k, e.ty + 16 * k], null, [255, 210, 80], 3);
+        }
+        continue;
+      }
+      if (e.tipo === "bumerangue") {
+        if (g.desenho === "morcego") desenharMorcego(dr, e.x, e.y, 1.15, [28, 30, 44], sin(e.rot * 2));
+        else { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot);
+          dr.arc([-26, -26, 26, 26], -50, 230, bbBaseCor(g.cor, COLOR), 11); ctx.restore(); }
+      } else if (e.tipo === "veiculo") {
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang);
+        dr.polygon([[-95, 30], [-70, -18], [-30, -34], [35, -30], [85, -8], [98, 22], [60, 36], [-60, 36]],
+          [24, 26, 38], [120, 130, 165], 3);
+        dr.polygon([[-88, 28], [-108, -42], [-62, 6]], [24, 26, 38], [120, 130, 165], 3); // barbatana
+        dr.polygon([[-88, 28], [-108, 66], [-62, 34]], [24, 26, 38], [120, 130, 165], 3);
+        dr.polygon([[-28, -28], [30, -25], [52, -6], [-12, -4]], [255, 205, 70]); // vidro amarelo
+        for (const wx of [-58, 58]) { dr.ellipse([wx - 17, 18, wx + 17, 52], [10, 10, 14], [150, 155, 175], 4);
+          dr.ellipse([wx - 6, 29, wx + 6, 41], [190, 195, 210]); }
+        dr.ellipse([88, -4, 104, 12], [255, 240, 170]); // farol
+        ctx.restore();
+      } else if (e.tipo === "morcegos") {
+        for (let j = 0; j < 6; j++) {
+          const a = E.f * 0.16 + j * PI / 3, rr = 62 + 22 * sin(E.f * 0.11 + j);
+          desenharMorcego(dr, e.x + cos(a) * rr, e.y + sin(a) * rr * 0.8, 0.85,
+            [30, 32, 48], sin(E.f * 0.7 + j * 1.7));
+        }
+      } else if (e.tipo === "construto") {
+        const k = e.t / e.queda, col = bbBaseCor(g.cor, COLOR);
+        const y = e.y - (1 - k) * 340, esc = 0.75 + 0.45 * k;
+        ctx.save(); ctx.translate(e.x, y); ctx.scale(esc, esc);
+        dr.rrect([-78, -70, 78, 46], 26, [...col, 185], [235, 255, 240], 4);
+        for (let j = 0; j < 4; j++) dr.rrect([-72 + j * 38, 30, -42 + j * 38, 78], 12, [...col, 200], [235, 255, 240], 3);
+        dr.rrect([-96, -6, -66, 52], 14, [...col, 200], [235, 255, 240], 3); // polegar
+        ctx.restore();
+      } else if (e.tipo === "banana") {
+        const k = min(1, e.t / e.dur), h = 4 * k * (1 - k) * 150;
+        ctx.save(); ctx.translate(e.x, e.y - h); ctx.rotate(e.rot);
+        dr.arc([-34, -34, 34, 34], 20, 300, [255, 215, 60], 15);
+        dr.arc([-34, -34, 34, 34], 20, 300, [240, 180, 40], 6);
+        ctx.restore();
+      }
+    }
+    // estrelinhas do atordoado
+    if (camada === "top") for (const a of st.atordoados) {
+      if (a.alvo.dead) continue;
+      for (let j = 0; j < 3; j++) {
+        const an = E.f * 0.14 + j * TAU / 3;
+        const x = a.alvo.x + cos(an) * a.alvo.r * 0.75, y = a.alvo.y - a.alvo.r - 16 + sin(an) * 10;
+        dr.polygon([[x, y - 11], [x + 4, y - 3], [x + 11, y - 3], [x + 5, y + 2], [x + 7, y + 10],
+          [x, y + 5], [x - 7, y + 10], [x - 5, y + 2], [x - 11, y - 3], [x - 4, y - 3]], [255, 225, 110]);
+      }
+    }
+  }
+
   // ---------- agarrar (roubo_especial e absorcao) ----------
   // Segura o inimigo principal colado ao lado; solta com arremesso opcional.
   function soltar(E, me, arremesso) {
@@ -451,6 +817,13 @@ function criarPersonagem(cfg) {
     const pad = (normal, outro) => slot === "normal" ? normal : outro;
     ox = ox ?? me.x; oy = oy ?? me.y;
     const st = estado(me);
+    if (golpe.carrega) { // aviso antes de sair (placas acendendo, etc.)
+      st.agendados.push({ frame: E.f + round(golpe.carrega * E.FPS),
+        golpe: { ...golpe, carrega: 0 }, mult, slot });
+      E.rings.push([me.x, me.y, me.r + 26, -4, round(golpe.carrega * E.FPS), bbBaseCor(golpe.cor, COLOR)]);
+      E.ev("charge", me.x);
+      return;
+    }
     switch (golpe.tipo) {
       case "tiro": case "perseguidor": {
         golpe = { dano: golpe.tipo === "perseguidor" ? 6 : 7, ...golpe };
@@ -513,6 +886,34 @@ function criarPersonagem(cfg) {
         break;
       }
       case "absorcao": iniciarAbsorcao(E, me, golpe, mult); break;
+      case "bumerangue": lancarBumerangue(E, me, { dano: 7, ...golpe }, mult, ox, oy); break;
+      case "fumaca": iniciarFumaca(E, me, { dano: 14, duracao: 1.5, ...golpe }, mult); break;
+      case "veiculo": lancarVeiculo(E, me, { dano: 25, ...golpe }, mult); break;
+      case "construto": lancarConstruto(E, me, { dano: 16, ...golpe }, mult); break;
+      case "armadilha_explosiva": lancarArmadilha(E, me, { dano: 14, ...golpe }, mult); break;
+      case "anel": { // aura: anel em volta pulsando, sem atirar, imune a empurrao
+        st.auraAte = E.f + round((golpe.duracao ?? 6) * E.FPS);
+        st.auraGolpe = { dano: 8, raio: 310, intervalo: 1, empurrao: 18, ...golpe };
+        st.auraMult = mult;
+        st.auraProx = E.f + round(0.2 * E.FPS);
+        E.burst(me.x, me.y, 50, bbBaseCor(golpe.cor, COLOR), 4, 16, 24);
+        E.ev(golpe.som || "spell", me.x);
+        break;
+      }
+      case "raio_continuo": {
+        st.raio = { golpe: { danoPorSegundo: 10, duracao: 3, ...golpe }, mult,
+          ang: mirar(E, me, me.x, me.y), ate: E.f + round((golpe.duracao ?? 3) * E.FPS),
+          prox: E.f, fim: null };
+        E.ev(golpe.som || "beam", me.x);
+        break;
+      }
+      case "machadadas": {
+        st.machado = { golpe: { dano: 12, quantidade: 3, intervalo: 0.75, ...golpe }, mult,
+          restantes: golpe.quantidade ?? 3, indice: 0, prox: E.f + 8,
+          carregado: false, absorveuRaio: false, swingAte: 0, swingAng: 0, swingLado: 1 };
+        E.ev(golpe.som || "roar_s", me.x);
+        break;
+      }
       case "transformacao": { // so via ult_start
         me.god = round((golpe.duracao ?? 10) * E.FPS); me.r = GOD_R;
         st.efeitoProx = E.f + round((golpe.efeito?.intervalo ?? 1) * E.FPS);
@@ -550,9 +951,17 @@ function criarPersonagem(cfg) {
           socoAte: 0, socoGolpe: null, socoMult: 1, socoAcertou: new Set(),
           toqueAte: 0, toqueGolpe: null, toqueMult: 1,
           agarrado: null, agarrarAte: 0, absorcao: null, soltarCom: null, roubado: null,
-          stats: { toques: 0, roubosUsados: 0, absorcoes: 0, corpo: 0 },
+          stats: { toques: 0, roubosUsados: 0, absorcoes: 0, corpo: 0, venenos: 0,
+            bumerangueAcertos: 0, fumacaAcertos: 0, veiculoAcertos: 0, morcegosSoltos: 0,
+            morcegosTicks: 0, construtoAcertos: 0, bananaAcertos: 0, cascaAcertos: 0,
+            atordoamentos: 0, pulsosAnel: 0, raioTicks: 0, machadadas: 0, absorcoesEnergia: 0,
+            esquivaPrimeira: 0 },
           ultAte: 0, efeitoProx: Infinity,
           escudoProx: E.f + 5 * E.FPS, escudoNivel: 0, fila: [],
+          entidades: [], agendados: [], venenos: [], atordoados: [],
+          fumaca: null, auraAte: 0, auraGolpe: null, auraMult: 1, auraProx: 0,
+          raio: null, machado: null, primeiroUsado: false,
+          furiaLimiarAtiva: false, cargaNivel: 0,
         },
       };
       // desenho/acerto dos tiros desta base (kind proprio, sem colidir)
@@ -593,7 +1002,8 @@ function criarPersonagem(cfg) {
       };
     },
     basic(E, me, ox, oy, mult = 1) {
-      if (estado(me).agarrado) return; // agarrando: sem golpe normal no meio
+      const st = estado(me);
+      if (st.agarrado || st.fumaca || st.raio || st.machado || E.f < st.auraAte) return;
       executar(E, me, normal, mult, ox, oy, "normal");
     },
     ult_start(E, me) {
@@ -614,9 +1024,14 @@ function criarPersonagem(cfg) {
       if (st.absorcao) soltar(E, me, st.soltarCom); // garante o arremesso
       E.burst(me.x, me.y, 26, ultCol, 3, 10, 16);
     },
-    ult_active(E, me) { return me.god > 0 || E.f < estado(me).ultAte || estado(me).fila.length > 0; },
-    busy(E, me) { const st = estado(me); return E.f < st.socoAte - 6 || !!st.agarrado; },
+    ult_active(E, me) { const st = estado(me);
+      return me.god > 0 || E.f < st.ultAte || st.fila.length > 0 || E.f < st.auraAte ||
+        !!st.raio || !!st.machado ||
+        st.entidades.some(e => e.tipo === "veiculo" || e.tipo === "morcegos"); },
+    busy(E, me) { const st = estado(me); return E.f < st.socoAte - 6 || !!st.agarrado || !!st.fumaca; },
+    oculto(E, me) { return !!estado(me).fumaca; },
     dodge(E, me) {
+      if (estado(me).fumaca) return true;
       const p = passivas.find(p => p.tipo === "desvio");
       if (!p || E.rng.random() >= (p.chance ?? 0.15)) return false;
       E.burst(me.x, me.y, 18, COLOR, 3, 10, 14); E.ev("sense", me.x);
@@ -627,12 +1042,26 @@ function criarPersonagem(cfg) {
       if (me.god > 0 && ult.tipo === "transformacao") mult *= 1 + (ult.danoExtra ?? 0.5);
       for (const p of passivas) {
         if (p.tipo === "furia") mult *= 1 + (p.extra ?? 0.5) * (1 - max(0, me.hp) / me.maxhp);
+        if (p.tipo === "carga_tempo")
+          mult *= 1 + min(p.maximo ?? 0.3, floor(E.f / ((p.aCada ?? 10) * E.FPS)) * (p.extra ?? 0.1));
+        if (p.tipo === "furia_limiar" && me.hp < (p.limiar ?? 0.5) * me.maxhp)
+          mult *= 1 + (p.extra ?? 0.25);
         if (p.tipo === "roubo_de_vida" && dmg > 0 && me.hp > 0) E.heal(me, dmg * mult * (p.fracao ?? 0.15));
         if (p.tipo === "carga_ult" && dmg > 0 && !me.god && E.end_f === null) me.ult = min(100, me.ult + dmg * (p.bonus ?? 0.12));
       }
       return dmg * mult;
     },
     damage_in(E, me, dmg) {
+      const st = estado(me);
+      if (st.fumaca) return 0;
+      const pPrim = passivas.find(p => p.tipo === "esquiva_primeira");
+      if (pPrim && !st.primeiroUsado && dmg >= (pPrim.limiar ?? 4) && E.end_f === null) {
+        st.primeiroUsado = true; st.stats.esquivaPrimeira++;
+        E.burst(me.x, me.y, 26, COLOR, 3, 11, 16);
+        E.rings.push([me.x, me.y, me.r + 18, 10, 14, COLOR]);
+        E.ev("sense", me.x);
+        return 0;
+      }
       let f = 1;
       for (const p of passivas) if (p.tipo === "resistencia") f *= 1 - (p.reducao ?? 0.1);
       if (me.god > 0 && ult.tipo === "transformacao" && ult.resistencia) f *= 1 - ult.resistencia;
@@ -661,6 +1090,116 @@ function criarPersonagem(cfg) {
     },
     update(E, me) {
       const st = estado(me), f = E.f;
+      // golpes agendados (carrega) e entidades proprias
+      for (const ag of st.agendados.slice())
+        if (f >= ag.frame && E.end_f === null && !me.dead) {
+          st.agendados.splice(st.agendados.indexOf(ag), 1);
+          if (!me.frozen && !st.fumaca) executar(E, me, ag.golpe, ag.mult, null, null, ag.slot);
+        }
+      if (E.end_f === null && !me.dead) tickEntidades(E, me);
+      // fumaca: sai atras do inimigo batendo
+      if (st.fumaca && f >= st.fumaca.ate) sairDaFumaca(E, me);
+      // anel/aura pulsante: dano + empurrao em area, imune a empurrao
+      if (f < st.auraAte && E.end_f === null && !me.dead) {
+        const g = st.auraGolpe;
+        const spA = hypot(me.vx, me.vy), capA = E.MAX_SPEED * 0.78;
+        if (spA > capA && !me.boost) { me.vx *= capA / spA; me.vy *= capA / spA; }
+        if (f % 3 === 0) E.parts.push([me.x + E.rng.uniform(-me.r, me.r), me.y + E.rng.uniform(-me.r, me.r) * 0.7,
+          0, -2.4, 14, bbBaseCor(g.cor, COLOR)]);
+        if (f >= st.auraProx && !me.frozen) {
+          st.auraProx = f + round((g.intervalo ?? 1) * E.FPS);
+          st.stats.pulsosAnel++;
+          E.rings.push([me.x, me.y, me.r + 30, (g.raio ?? 310) / 11, 18, bbBaseCor(g.cor, COLOR)]);
+          E.ev("zap", me.x);
+          for (const u of E.enemies(me.team)) {
+            if (hypot(u.x - me.x, u.y - me.y) > (g.raio ?? 310) + u.r * 0.5) continue;
+            causar(E, me, u, (g.dano ?? 8) * st.auraMult, g, atan2(u.y - me.y, u.x - me.x));
+          }
+        }
+      }
+      // raio continuo mirado (gira devagar atras do inimigo)
+      if (st.raio) {
+        const r_ = st.raio, foe = E.foe_of(me);
+        if (f >= r_.ate || me.frozen || me.dead || E.end_f !== null || !foe || foe.dead) st.raio = null;
+        else {
+          const quer = atan2(foe.y - me.y, foe.x - me.x);
+          const da = pmod(quer - r_.ang + PI, TAU) - PI;
+          r_.ang += clamp(da, -0.045, 0.045);
+          r_.fim = E.ray_end(me.x, me.y, r_.ang, me.team);
+          if (f >= r_.prox) {
+            r_.prox = f + round(0.25 * E.FPS);
+            for (const u of E.enemies(me.team)) {
+              if (E.seg_dist(u.x, u.y, [me.x, me.y], r_.fim) > u.r + 26) continue;
+              if (causar(E, me, u, (r_.golpe.danoPorSegundo ?? 10) * 0.25 * r_.mult,
+                r_.golpe, r_.ang, false, false)) st.stats.raioTicks++;
+            }
+          }
+          if (f % 2 === 0) E.burst(r_.fim[0], r_.fim[1], 3, bbBaseCor(r_.golpe.cor, COLOR), 3, 9, 10);
+        }
+      }
+      // machadadas em arco + absorver energia (projetil ou raio continuo)
+      if (st.machado) {
+        const m = st.machado, g = m.golpe, foe = E.foe_of(me);
+        if (me.dead || E.end_f !== null || !foe || foe.dead) st.machado = null;
+        else {
+          for (const s_ of E.shots.slice())
+            if (E.groupOf(s_.team) !== E.groupOf(me.team) &&
+                hypot(s_.x - me.x, s_.y - me.y) < me.r + 95) {
+              E.shots.splice(E.shots.indexOf(s_), 1);
+              if (!m.carregado) { m.carregado = true; st.stats.absorcoesEnergia++;
+                E.burst(me.x, me.y, 30, [255, 190, 90], 3, 12, 18); E.ev("charge", me.x); }
+            }
+          const foeBase = foe.st && foe.st.base;
+          if (!m.absorveuRaio && foeBase && foeBase.raio) {
+            m.absorveuRaio = true; m.carregado = true; st.stats.absorcoesEnergia++;
+            E.burst(me.x, me.y, 34, [120, 220, 255], 3, 12, 18); E.ev("charge", me.x);
+          }
+          if (f >= m.prox && !me.frozen && !me.held) {
+            m.indice++; m.restantes--;
+            m.prox = f + round((g.intervalo ?? 0.75) * E.FPS);
+            m.swingAte = f + 13; m.swingLado = m.indice % 2 ? 1 : -1;
+            m.swingAng = atan2(foe.y - me.y, foe.x - me.x);
+            const ultima = m.restantes <= 0;
+            const dano = (g.dano ?? 12) * m.mult * (m.carregado ? 2 : 1);
+            m.carregado = false;
+            st.stats.machadadas++;
+            E.ev("slash", me.x); E.shake = max(E.shake, ultima ? 18 : 11);
+            for (const u of E.enemies(me.team)) {
+              const d = hypot(u.x - me.x, u.y - me.y);
+              const da = abs(pmod(atan2(u.y - me.y, u.x - me.x) - m.swingAng + PI, TAU) - PI);
+              if (d > (g.raio ?? 300) + u.r * 0.5 || da > 1.15) continue;
+              causar(E, me, u, dano, g, atan2(u.y - me.y, u.x - me.x), true);
+              if (ultima && u.main) atordoar(E, me, u, g.ultimoAtordoa ?? 1);
+            }
+            if (ultima) { E.add_crater(me.x + cos(m.swingAng) * 130, me.y + sin(m.swingAng) * 130, 64);
+              st.machado = null; }
+          }
+        }
+      }
+      // passivas de estado: furia_limiar (bate no peito) e carga_tempo (nivel)
+      for (const p of passivas) {
+        if (p.tipo === "furia_limiar" && E.end_f === null && !me.dead) {
+          const ativa = me.hp > 0 && me.hp < (p.limiar ?? 0.5) * me.maxhp;
+          if (ativa && !st.furiaLimiarAtiva) {
+            st.furiaLimiarAtiva = true;
+            E.burst(me.x, me.y, 40, COLOR, 4, 15, 20);
+            E.rings.push([me.x, me.y, me.r, 16, 18, COLOR]); E.ev("roar_s", me.x);
+          }
+          if (ativa && !me.frozen && !me.held) {
+            const sp = hypot(me.vx, me.vy), alvo = E.BASE_SPEED * (1 + (p.velocidade ?? 0.25));
+            if (sp > 1 && sp < alvo) { me.vx *= alvo / sp; me.vy *= alvo / sp; }
+          }
+        }
+        if (p.tipo === "carga_tempo" && E.end_f === null && !me.dead) {
+          const nivel = min(floor((p.maximo ?? 0.3) / (p.extra ?? 0.1)),
+            floor(f / ((p.aCada ?? 10) * E.FPS)));
+          if (nivel > st.cargaNivel) {
+            st.cargaNivel = nivel;
+            E.burst(me.x, me.y, 30, COLOR, 3, 12, 18);
+            E.rings.push([me.x, me.y, me.r + 16, 12, 16, COLOR]); E.ev("charge", me.x);
+          }
+        }
+      }
       // agarrando alguem (toque ou absorcao): mantem colado, drena, solta
       if (st.agarrado) {
         const foe = st.agarrado;
@@ -712,7 +1251,8 @@ function criarPersonagem(cfg) {
       }
       // especial no cooldown
       if (f >= st.proxEspecial && E.end_f === null && !me.dead) {
-        if (me.frozen || me.held || st.agarrado) st.proxEspecial = f + 15;
+        if (me.frozen || me.held || st.agarrado || st.fumaca || st.raio || st.machado || f < st.auraAte)
+          st.proxEspecial = f + 15;
         else { executar(E, me, especial, 1, null, null, "especial"); st.proxEspecial = f + round(cdEspecial * E.FPS); }
       }
       // soco em andamento: acerta quem encostar (inclusive ajudantes)
@@ -761,8 +1301,73 @@ function criarPersonagem(cfg) {
         }
       }
     },
-    aura(E, me, ctx, dr, bx, by) { if (me.god > 0) godAuraDraw(ctx, bx, by, GOD_R, ultCol); },
+    aura(E, me, ctx, dr, bx, by) {
+      const st = estado(me);
+      if (st && E.f < st.auraAte) { // anel gigante transparente em volta (simbolo)
+        const g = st.auraGolpe, col = bbBaseCor(g.cor, COLOR);
+        const rr = me.r + 58 + 6 * sin(E.f * 0.18);
+        dr.ellipse([bx - rr, by - rr, bx + rr, by + rr], null, [...col, 205], 17);
+        dr.ellipse([bx - rr, by - rr, bx + rr, by + rr], null, [240, 255, 245, 150], 5);
+        for (const sy of [-1, 1])
+          dr.rect([bx - rr, by + sy * (rr + 22) - 13, bx + rr, by + sy * (rr + 22) + 13], [...col, 190]);
+      }
+      if (me.god > 0) godAuraDraw(ctx, bx, by, GOD_R, ultCol);
+    },
+    draw_under(E, me, ctx, dr) {
+      const st = estado(me);
+      if (!st || me.dead) return;
+      desenharEntidades(E, me, ctx, dr, "under");
+      if (st.raio && st.raio.fim) {
+        const col = bbBaseCor(st.raio.golpe.cor, COLOR);
+        const boca = [me.x + cos(st.raio.ang) * me.r * 0.75, me.y + sin(st.raio.ang) * me.r * 0.75];
+        const wdt = 30 + 7 * sin(E.f * 0.9);
+        dr.line([boca, st.raio.fim], [...col, 130], wdt + 26);
+        dr.line([boca, st.raio.fim], col, wdt);
+        dr.line([boca, st.raio.fim], [245, 252, 255], max(5, wdt / 2.6));
+        dr.ellipse([boca[0] - 22, boca[1] - 22, boca[0] + 22, boca[1] + 22], [245, 252, 255]);
+      }
+      // placas/detalhe acendendo com a carga (passiva carga_tempo ou aviso)
+      const pCarga = passivas.find(p => p.tipo === "carga_tempo");
+      if (pCarga && st.cargaNivel > 0) {
+        const foe = E.foe_of(me), tras = atan2(foe.y - me.y, foe.x - me.x) + PI;
+        for (const off of [-0.7, -0.35, 0, 0.35, 0.7]) {
+          const a = tras + off, x = bx0(me, a), y = by0(me, a);
+          dr.ellipse([x - 13, y - 13, x + 13, y + 13], [...COLOR, 70 + st.cargaNivel * 55]);
+        }
+      }
+      function bx0(m, a) { return m.x + cos(a) * (m.r + 12); }
+      function by0(m, a) { return m.y + sin(a) * (m.r + 12); }
+    },
+    draw_top(E, me, ctx, dr) {
+      const st = estado(me);
+      if (!st) return;
+      desenharEntidades(E, me, ctx, dr, "top");
+      if (st.machado) { // machado ao lado, girando no golpe
+        const m = st.machado, foe = E.foe_of(me);
+        const baseAng = E.f < m.swingAte ? m.swingAng : atan2(foe.y - me.y, foe.x - me.x);
+        const giro = E.f < m.swingAte
+          ? m.swingLado * (1.15 - 2.3 * (1 - (m.swingAte - E.f) / 13)) : 0.85;
+        const a = baseAng + giro;
+        const hx = me.x + cos(a) * (me.r + 62), hy = me.y + sin(a) * (me.r + 62);
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(a + PI / 2);
+        dr.line([[0, 74], [0, -66]], [120, 82, 48], 15, "round");
+        dr.polygon([[0, -72], [74, -96], [88, -34], [34, -6], [0, -16]],
+          m.carregado ? [255, 220, 120] : [185, 195, 210], [70, 78, 92], 4);
+        dr.polygon([[0, -72], [40, -84], [46, -38], [10, -18]], [235, 242, 250]);
+        ctx.restore();
+        if (m.carregado) dr.ellipse([hx - 34, hy - 34, hx + 34, hy + 34], null, [255, 210, 90], 5);
+      }
+    },
     overlay(E, me, ctx, dr, bx, by) {
+      const st = estado(me);
+      if (st && st.fumaca) { // nuvem de fumaca onde ele sumiu
+        for (let j = 0; j < 9; j++) {
+          const a = j * TAU / 9 + E.f * 0.03, rr = me.r * (0.45 + 0.16 * sin(E.f * 0.2 + j));
+          const x = bx + cos(a) * rr * 0.8, y = by + sin(a) * rr * 0.8, r2 = me.r * 0.52;
+          dr.ellipse([x - r2, y - r2, x + r2, y + r2], [105, 110, 132, 165]);
+        }
+        dr.ellipse([bx - me.r * 0.7, by - me.r * 0.7, bx + me.r * 0.7, by + me.r * 0.7], [80, 85, 108, 150]);
+      }
       if (me.god <= 0) return;
       for (let k = 0; k < 6; k++) {
         const an = E.f * 0.11 + k * PI / 3, rx = bx + cos(an) * (GOD_R + 24), ry = by + sin(an) * (GOD_R + 24);
@@ -778,6 +1383,9 @@ function criarPersonagem(cfg) {
       const st = estado(me);
       soltar(E, me, null);
       st.socoAte = 0; st.toqueAte = 0; st.roubado = null; st.efeitoProx = Infinity; st.fila = [];
+      st.entidades = []; st.agendados = []; st.venenos = []; st.atordoados = [];
+      st.fumaca = null; st.raio = null; st.machado = null; st.auraAte = 0;
+      me.nomove = me.nocollide = false;
     },
   };
   return C;

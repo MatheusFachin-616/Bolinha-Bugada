@@ -79,7 +79,7 @@ function make_face_ball(body, border, glowc, face_fn, ang, r = R, spikes = false
   }
   glow(ctx, x => { circlePath(x, c, c, r + 8); x.fill(); }, 6, [...glowc, 110]);
   glow(ctx, x => { x.beginPath(); x.ellipse(c + 4, c + 8, r, r + 2, 0, 0, TAU); x.fill(); }, 6, [0, 0, 0, 170]);
-  if (behind_fn) { const q0 = r / 60, P0 = (x, y) => [c + x * q0 + cos(ang) * 8 * (r / R), c + y * q0 + sin(ang) * 8 * (r / R)]; behind_fn(d, P0, q0); }
+  if (behind_fn) { const q0 = r / 60, P0 = (x, y) => [c + x * q0 + cos(ang) * 8 * (r / R), c + y * q0 + sin(ang) * 8 * (r / R)]; behind_fn(d, P0, q0, ang); }
   sphere(ctx, c, c, r, body[0], body[1]);
   const q = r / 60, ox = cos(ang) * 8 * (r / R), oy = sin(ang) * 8 * (r / R);
   const P = (x, y) => [c + x * q + ox, c + y * q + oy];
