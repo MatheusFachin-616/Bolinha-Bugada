@@ -231,6 +231,14 @@
     Audio_.on = !Audio_.on; if (Audio_.on) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
     S.sound = Audio_.on; save(); $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
   });
+
+  // clique de interface (so depois de interacao, respeitando o liga/desliga)
+  document.addEventListener("click", e => {
+    if (!S.sound || !e.target.closest("button, .pick, label.tog")) return;
+    Audio_.on = true; Audio_.init();
+    if (Audio_.ctx && Audio_.ctx.resume) Audio_.ctx.resume().catch(() => {});
+    Audio_.play(e.target.closest(".pick") ? "ui_select" : "ui_click");
+  });
   document.addEventListener("keydown", e => { if (!P) return; if (e.code === "Space") { e.preventDefault(); $("pause").click(); } });
   // icones depois que a fonte carregar
   (document.fonts ? Promise.all([document.fonts.load("900 40px Inter"), document.fonts.load("600 30px Inter")]).catch(() => {}) : Promise.resolve()).then(drawIcons);
