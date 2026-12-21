@@ -68,8 +68,8 @@ entrar de verdade, registre do mesmo jeito num arquivo carregado pelo
 |---|---|
 | `olhos` | `bravos` (padrão do elenco), `redondos`, `lentes`, `fechados`, `brilhantes`, `vermelhos` (fundo preto, pupila vermelha), `amendoados` (femininos, cílios curtos; íris em `rosto.corOlhos`), `brancos_angulares` (olho branco de máscara), `amarelos` (olho amarelo de raiva com sobrancelha pesada) |
 | `boca` | `sorriso`, `sorriso_lado`, `reta`, `seria`, `dentes`, `aberta`, `presas`, `batom` (`rosto.corBoca` muda a cor de `reta`/`seria`) |
-| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `cabelo_longo` (volumoso, descendo dos lados), `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos`, `mascara_morcego` (máscara grafite com queixo de pele), `mascara_domino` (domino menor, só nos olhos), `focinho_dentes` (focinho claro com dentes afiados), `focinho_presas` (testa de gorila + focinho com presas) |
-| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado`, `cabelo_curto` (franja curta), `faixa_mecha` (faixa na `corDetalhe2` com mecha branca no meio) |
+| `detalhe` (cor secundária) | `nenhum`, `cabelo`, `cabelo_longo` (volumoso, descendo dos lados), `faixa`, `mascara`, `capuz`, `chifres`, `orelhas`, `antenas`, `estrela`, `espinhos`, `mascara_morcego` (máscara grafite com queixo de pele), `mascara_domino` (domino menor, só nos olhos), `mascara_deadpool` (manchas pretas grandes nos olhos), `focinho_dentes` (focinho claro com dentes afiados), `focinho_presas` (testa de gorila + focinho com presas) |
+| `detalhe2` + `corDetalhe2` | segunda peça por cima: `cabelo_espetado`, `cabelo_curto` (franja curta), `faixa_mecha` (faixa na `corDetalhe2` com mecha branca no meio), `tiara` (tiara dourada com estrela vermelha) |
 | `atras` + `corAtras` | peça atrás do corpo, presa na curva: `chifres`, `orelhas`, `antenas`, `orelhas_morcego` (orelhas saindo de trás da cabeça), `placas_dorsais` (placas no lado oposto ao olhar, seguindo a curva) |
 
 Chifres, orelhas, antenas, orelhas de morcego e placas dorsais nascem atrás
@@ -107,6 +107,7 @@ tabela. Sem parâmetro, vale o padrão equilibrado da escala do elenco
 | `anel` | aura com anel gigante transparente em volta pulsando dano em área; não atira e é imune a empurrão (pensado para ULT) | `dano` por pulso (8), `duracao` (6s), `intervalo` (1s), `raio` (310), `empurrao`, `cor` |
 | `raio_continuo` | raio mirado que gira devagar atrás do inimigo (pensado para ULT) | `danoPorSegundo` (10), `duracao` (3s), `empurrao` por tique, `cor` |
 | `armadilha_explosiva` | voa em arco, explode em área e deixa uma casca no chão que atordoa quem passar | `dano` (14), `raio` (175), `voo` (0,55s), `cascaDuracao` (6s), `atordoa` (0,8s) |
+| `laco` | laço dourado perseguidor: acerta, prende e **puxa o inimigo pra perto** de quem lançou | `dano` (8), `puxar` (26), `curva`, `velocidade` |
 | `machadadas` | golpes em arco em sequência; absorve projétil de energia (e raio contínuo) e a próxima machadada sai com dano dobrado (pensado para ULT) | `dano` (12), `quantidade` (3), `intervalo` (0,75s), `raio` (310), `ultimoAtordoa` (1s) |
 
 Modificadores que combinam com qualquer golpe de dano:

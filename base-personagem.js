@@ -82,6 +82,7 @@ const BB_BASE_GOLPES = {
   raio_continuo: "raio_continuo", raio: "raio_continuo", bafo: "raio_continuo",
   armadilha_explosiva: "armadilha_explosiva", banana: "armadilha_explosiva",
   machadadas: "machadadas", machado: "machadadas", golpes_em_arco: "machadadas",
+  laco: "laco", laco_da_verdade: "laco", prender_puxar: "laco",
 };
 const BB_BASE_PASSIVAS = {
   regeneracao: "regeneracao", regen: "regeneracao",
@@ -231,6 +232,11 @@ function bbBaseFace(rosto, cor, sec) {
         for (const sx of [-1, 1]) d.polygon([P(sx * 23, 46), P(sx * 35, 46), P(sx * 29, 24)], [245, 245, 240]);
         d.line([P(-30, 45), P(30, 45)], bbBaseShade(cor, 0.5), Lq(q, 5));
       }
+    } else if (detalhe === "mascara_deadpool") {
+      // manchas pretas grandes ao redor dos olhos (cor secundaria)
+      for (const sx of [-1, 1])
+        d.polygon([P(sx * 6, -22), P(sx * 30, -30), P(sx * 48, -14), P(sx * 44, 12), P(sx * 24, 20), P(sx * 8, 8)], det);
+      d.line([P(0, -58), P(0, 52)], bbBaseShade(cor, 0.72), Lq(q, 3)); // costura central
     } else if (detalhe === "estrela") {
       const pts = []; for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, rr = k % 2 ? 8 : 19; pts.push(P(cos(a) * rr, -40 + sin(a) * rr)); }
       d.polygon(pts, det, bbBaseShade(det, 0.7), 1);
@@ -240,6 +246,11 @@ function bbBaseFace(rosto, cor, sec) {
       d.polygon([P(-60, -38), P(-40, -26), P(-18, -40), P(4, -28), P(26, -42), P(46, -28), P(60, -38), P(60, -54), P(-60, -54)], det2);
     } else if (detalhe2 === "cabelo_espetado") {
       d.polygon([P(-50, -34), P(-46, -52), P(-30, -42), P(-20, -56), P(-6, -44), P(6, -58), P(18, -44), P(32, -54), P(42, -42), P(50, -50), P(50, -34)], det2);
+    } else if (detalhe2 === "tiara") {
+      // tiara dourada com estrela vermelha no meio (corDetalhe2 = dourado)
+      d.polygon([P(-54, -30), P(54, -30), P(50, -12), P(14, -18), P(0, -10), P(-14, -18), P(-50, -12)], det2, bbBaseShade(det2, 0.65), Lq(q, 3));
+      const pts = []; for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, rr = k % 2 ? 5 : 12; pts.push(P(cos(a) * rr, -21 + sin(a) * rr)); }
+      d.polygon(pts, [210, 40, 45]);
     } else if (detalhe2 === "faixa_mecha") {
       // faixa na testa (corDetalhe2) com mecha branca caindo no meio;
       // laterais do cabelo por cima das pontas da faixa
@@ -398,6 +409,13 @@ function criarPersonagem(cfg) {
     if (golpe.roubo) E.heal(me, dd * golpe.roubo);
     if (corpo) { const stc = estado(me); if (stc && stc.stats) stc.stats.corpo++; for (const p of passivas) if (p.tipo === "dreno_contato") E.heal(me, p.valor ?? 1); }
     if (golpe.lentidao && alvo.main) alvo.slow = max(alvo.slow, golpe.lentidao * E.FPS);
+    if (golpe.puxar && alvo.main && !alvo.frozen) {
+      // laco: prende e puxa o alvo pra perto de quem lancou
+      const dx = me.x - alvo.x, dy = me.y - alvo.y, dd = hypot(dx, dy) || 1;
+      alvo.vx = dx / dd * golpe.puxar; alvo.vy = dy / dd * golpe.puxar;
+      alvo.slow = max(alvo.slow, 0.9 * E.FPS);
+      E.rings.push([alvo.x, alvo.y, alvo.r + 14, 4, 12, [255, 215, 90]]);
+    }
     if (golpe.empurrao && alvo.main && !alvo.frozen && ang != null) {
       alvo.vx += cos(ang) * golpe.empurrao; alvo.vy += sin(ang) * golpe.empurrao;
     }
@@ -418,7 +436,7 @@ function criarPersonagem(cfg) {
       col: sorte ? [255, 240, 250] : colTiro,
       glow: sorte ? [255, 210, 80] : bbBaseCor(golpe.brilho, COLOR),
       dmg: dano, r, trail: [],
-      home: golpe.tipo === "perseguidor" ? (golpe.curva ?? 0.09) : 0,
+      home: golpe.tipo === "perseguidor" || golpe.tipo === "laco" ? (golpe.curva ?? 0.09) : 0,
       kind: kindTiro, tipo: golpe.tipoMarca || (golpe.tipo === "perseguidor" ? "magia" : "tiro"),
       base: { golpe: gFinal, dono: me, sorte, ultimo, rot: E.rng.uniform(0, 6.28) },
     });
@@ -701,7 +719,15 @@ function criarPersonagem(cfg) {
         continue;
       }
       if (e.tipo === "bumerangue") {
-        if (g.desenho === "morcego") desenharMorcego(dr, e.x, e.y, 1.15, [28, 30, 44], sin(e.rot * 2));
+        if (g.desenho === "morcego") {
+          // batarangue bem visivel (21/12): rastro claro, brilho, maior e com contorno
+          const tr = e.path.slice(-9);
+          tr.forEach((pt, j) => { const rr = 6 + j * 2.2; dr.ellipse([pt[1] - rr, pt[2] - rr, pt[1] + rr, pt[2] + rr], [150, 190, 255, 26 + j * 16]); });
+          dr.ellipse([e.x - 52, e.y - 52, e.x + 52, e.y + 52], [140, 185, 255, 70]);
+          desenharMorcego(dr, e.x, e.y, 1.85, [245, 248, 255], sin(e.rot * 2));
+          desenharMorcego(dr, e.x, e.y, 1.55, [35, 42, 68], sin(e.rot * 2));
+          dr.ellipse([e.x - 7, e.y - 7, e.x + 7, e.y + 7], [255, 220, 90]);
+        }
         else { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot);
           dr.arc([-26, -26, 26, 26], -50, 230, bbBaseCor(g.cor, COLOR), 11); ctx.restore(); }
       } else if (e.tipo === "veiculo") {
@@ -718,8 +744,10 @@ function criarPersonagem(cfg) {
       } else if (e.tipo === "morcegos") {
         for (let j = 0; j < 6; j++) {
           const a = E.f * 0.16 + j * PI / 3, rr = 62 + 22 * sin(E.f * 0.11 + j);
-          desenharMorcego(dr, e.x + cos(a) * rr, e.y + sin(a) * rr * 0.8, 0.85,
-            [30, 32, 48], sin(E.f * 0.7 + j * 1.7));
+          desenharMorcego(dr, e.x + cos(a) * rr, e.y + sin(a) * rr * 0.8, 1.05,
+            [245, 248, 255], sin(E.f * 0.7 + j * 1.7));
+          desenharMorcego(dr, e.x + cos(a) * rr, e.y + sin(a) * rr * 0.8, 0.9,
+            [35, 42, 68], sin(E.f * 0.7 + j * 1.7));
         }
       } else if (e.tipo === "construto") {
         const k = e.t / e.queda, col = bbBaseCor(g.cor, COLOR);
@@ -886,6 +914,13 @@ function criarPersonagem(cfg) {
         break;
       }
       case "absorcao": iniciarAbsorcao(E, me, golpe, mult); break;
+      case "laco": {
+        const g = { dano: 8, velocidade: 30, raio: 20, curva: 0.05, puxar: 26, desenho: "laco",
+          cor: "#ffd75a", brilho: "#ffe98a", tipoMarca: "magia", ...golpe };
+        atirar(E, me, ox, oy, mirar(E, me, ox, oy), g, mult);
+        E.ev(golpe.som || "web", ox);
+        break;
+      }
       case "bumerangue": lancarBumerangue(E, me, { dano: 7, ...golpe }, mult, ox, oy); break;
       case "fumaca": iniciarFumaca(E, me, { dano: 14, duracao: 1.5, ...golpe }, mult); break;
       case "veiculo": lancarVeiculo(E, me, { dano: 25, ...golpe }, mult); break;
@@ -980,6 +1015,12 @@ function criarPersonagem(cfg) {
             dr.ellipse([0, -h * 0.15, w * 0.5, h * 0.25], naipe);
             dr.polygon([[-w * 0.16, h * 0.5], [w * 0.16, h * 0.5], [0, h * 0.1]], naipe);
             if (s.base.ultimo) dr.text(0, -h - 14, "A", 20, [255, 210, 80], "mm", 4, [10, 11, 18]);
+            ctx.restore();
+          } else if (s.base.golpe.desenho === "laco") {
+            ctx.save(); ctx.translate(s.x, s.y); ctx.rotate((s.base.rot || 0) + E2.f * 0.3);
+            dr.ellipse([-s.r - 8, -s.r - 8, s.r + 8, s.r + 8], null, [...s.glow, 90], 12);
+            dr.ellipse([-s.r, -s.r, s.r, s.r], null, [255, 215, 90], 8);
+            dr.ellipse([-s.r * 0.55, -s.r * 0.55, s.r * 0.55, s.r * 0.55], null, [255, 240, 170], 4);
             ctx.restore();
           } else paste_c(ctx, orb(s.r, s.col, s.glow), s.x, s.y);
         },
