@@ -27,15 +27,19 @@
     buildGrid("gridB", () => S.b, k => S.b = k);
     for (let i = 0; i < 4; i++) buildGrid("grid" + i, () => S.picks[i], k => S.picks[i] = k);
   }
-  function drawIcons() {
+  function drawIcon(c, k, side) {
+    if (!CHARS[k] || !c) return;
     const fake = { qa: a => pmod(round(a / TAU * 24), 24) };
+    const x = c.getContext("2d"), S0 = c.width;
+    const me = { base_r: SIZES[CHARS[k].SIZE], god: 0, hp: 200, maxhp: 200, r: SIZES[CHARS[k].SIZE] };
+    const spr = CHARS[k].sprite(fake, me, side || 0);
+    x.clearRect(0, 0, S0, S0); const sz = spr.lw * (S0 * 100 / 112) / (2 * me.r);
+    x.drawImage(spr, S0 / 2 - sz / 2, S0 / 2 - sz / 2, sz, sz);
+  }
+  function drawIcons() {
     for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick, #grid0 .pick, #grid1 .pick, #grid2 .pick, #grid3 .pick")) {
-      const k = btn.dataset.k; if (!CHARS[k]) continue; const c = btn.querySelector("canvas"), x = c.getContext("2d");
-      const me = { base_r: SIZES[CHARS[k].SIZE], god: 0, hp: 200, maxhp: 200, r: SIZES[CHARS[k].SIZE] };
       const gid = btn.closest(".grid").id; const side = (gid === "gridB" || gid === "grid1" || gid === "grid3") ? PI : 0;
-      const spr = CHARS[k].sprite(fake, me, side);
-      x.clearRect(0, 0, 112, 112); const sz = spr.lw * 100 / (2 * me.r);
-      x.drawImage(spr, 56 - sz / 2, 56 - sz / 2, sz, sz);
+      drawIcon(btn.querySelector("canvas"), btn.dataset.k, side);
     }
   }
   function refresh() {
@@ -135,9 +139,12 @@
       if (b.ch && b.ch.warm) try { b.ch.warm(E, b); } catch (e) {}
     }
   }
-  function start(names, seed, mode) {
+  function start(names, seed, mode, opts) {
     mode = mode || (names.length > 2 ? "ffa" : "1x1");
     cancelAnimationFrame(raf); $("end").classList.remove("on"); $("load").classList.add("on");
+    const tour = !!(opts && opts.onDone);
+    $("again").hidden = tour; $("next").hidden = tour; $("back2").hidden = tour; $("tourback").hidden = true;
+    if (tour) $("tourback").textContent = opts.backLabel || "Voltar à chave";
     $("setup").style.display = "none"; $("arena").classList.add("on");
     Audio_.on = S.sound; if (S.sound) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
     $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
@@ -148,7 +155,7 @@
       const scale = sizeCanvas(); perf.n = 0; perf.sum = 0; perf.cool = 30;
       const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null };
       warm(E);
-      P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false };
+      P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false, onDone: (opts && opts.onDone) || null, result: null };
       $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
       lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
     }, 30);
@@ -205,6 +212,19 @@
     } else msg = `${E.winner.name} venceu em ${Math.round(E.end_f / FPS)} s`;
     const m = P.mult; const adj = P.names.length === 2 && (m[0] !== 1 || m[1] !== 1) ? ` · ajuste de dano ${m[0] !== 1 ? "esquerda" : "direita"} ×${max(...m).toFixed(2)}` : "";
     $("endtxt").textContent = msg + adj; $("end").classList.add("on");
+    P.result = fightResult(E);
+    if (P.onDone) $("tourback").hidden = false;
+  }
+  function fightResult(E) {
+    return {
+      winnerIdx: E.winner ? E.winner.slot : null,
+      secs: Math.round((E.end_f !== null ? E.end_f : E.f) / FPS),
+      hp: E.balls.map(b => Math.max(0, Math.round(b.hp))),
+    };
+  }
+  function simulate(a, b, seed) {  // mesma luta 1x1 do motor, sem desenhar (torneio: simular rápido)
+    const mult = S.balance ? balanceFor(a, b) : [1, 1];
+    return fightResult(simOnce([a, b], seed, mult, "1x1"));
   }
   function loop(now) {
     raf = requestAnimationFrame(loop);
@@ -215,7 +235,12 @@
     for (let i = 0; i < n; i++) { tick(i === n - 1); if (P.done) { acc = 0; break; } }
     Audio_.musicTick(P && P.phase === "fight" && !P.done && P.E.end_f === null);
   }
-  window.BBApp = { fight(a, b) { S.a = a; S.b = b; S.mode = "1x1"; save(); refresh(); start([a, b], S.seed, "1x1"); } };
+  window.BBApp = {
+    fight(a, b) { S.a = a; S.b = b; S.mode = "1x1"; save(); refresh(); start([a, b], S.seed, "1x1"); },
+    roster() { return order().map(k => ({ k, name: nameOf(k) })); },
+    nameOf, drawIcon, simulate,
+    fightTournament(a, b, seed, backLabel, onDone) { start([a, b], seed, "1x1", { backLabel, onDone }); },
+  };
   if (typeof BBCreator !== "undefined") {
     const prev = BBCreator.onChange;
     BBCreator.onChange = () => { if (prev) prev(); buildAllGrids(); drawIcons(); refresh(); };
@@ -225,19 +250,15 @@
   $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.names, S.seed, P.mode); });
   const back = () => { cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
   $("back").addEventListener("click", back); $("back2").addEventListener("click", back);
+  $("tourback").addEventListener("click", () => {
+    const cb = P && P.onDone, res = P && P.result;
+    back(); if (cb && res) cb(res);
+  });
   $("pause").addEventListener("click", () => { paused = !paused; $("pause").setAttribute("aria-pressed", String(paused)); $("pause").textContent = paused ? "Seguir" : "Pausar"; });
   $("spd").addEventListener("click", () => { speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1; $("spd").textContent = speed === 0.5 ? "0,5x" : speed + "x"; });
   $("mute").addEventListener("click", () => {
     Audio_.on = !Audio_.on; if (Audio_.on) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
     S.sound = Audio_.on; save(); $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
-  });
-
-  // clique de interface (so depois de interacao, respeitando o liga/desliga)
-  document.addEventListener("click", e => {
-    if (!S.sound || !e.target.closest("button, .pick, label.tog")) return;
-    Audio_.on = true; Audio_.init();
-    if (Audio_.ctx && Audio_.ctx.resume) Audio_.ctx.resume().catch(() => {});
-    Audio_.play(e.target.closest(".pick") ? "ui_select" : "ui_click");
   });
   document.addEventListener("keydown", e => { if (!P) return; if (e.code === "Space") { e.preventDefault(); $("pause").click(); } });
   // icones depois que a fonte carregar

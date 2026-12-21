@@ -21,14 +21,14 @@ registrarPersonagem({
   // carta rosa explosiva em area pequena a cada 2s
   normal: {
     tipo: "tiro", nome: "Carta Carregada", dano: 9.5, velocidade: 30, raio: 14,
-    desenho: "carta", som: "card", cor: "#c81e82", brilho: "#ff3caa",
+    desenho: "carta", cor: "#c81e82", brilho: "#ff3caa",
     areaRaio: 80, areaDano: 6.5, tipoMarca: "magia",
   },
   // 5 cartas em leque a cada 6s
   especial: {
     tipo: "rajada", nome: "Leque de Cartas", dano: 7.5, quantidade: 5,
     abertura: 0.88, cooldown: 6, velocidade: 30, raio: 14,
-    desenho: "carta", som: "card", cor: "#c81e82", brilho: "#ff3caa",
+    desenho: "carta", cor: "#c81e82", brilho: "#ff3caa",
     areaRaio: 70, areaDano: 5, tipoMarca: "magia",
   },
   // 5 cartas perseguidoras uma por uma; a ultima (As) bate 16 e empurra forte
@@ -36,7 +36,7 @@ registrarPersonagem({
     tipo: "perseguidor", nome: "Royal Flush", dano: 11.5, quantidade: 5,
     sequencia: 0.33, ultimoDano: 20, ultimoEmpurrao: 26,
     velocidade: 30, raio: 15, curva: 0.08,
-    desenho: "carta", som: "card", cor: "#c81e82", brilho: "#ff5ac8",
+    desenho: "carta", cor: "#c81e82", brilho: "#ff5ac8",
     areaRaio: 90, areaDano: 7, tipoMarca: "magia",
   },
   // 15% de carta da sorte (dano dobrado, dourada) + anda um pouco mais rapido
