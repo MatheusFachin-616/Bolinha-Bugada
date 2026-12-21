@@ -24,7 +24,7 @@ const BB_EVENTOS = {
   // elenco que pode sair do portal (sem duplicar quem ja esta lutando)
   elencoPortal: ["ferro", "destino", "hulk", "wolverine", "aranha", "venom",
     "thor", "loki", "capitao", "caveira", "superman", "darkseid", "gambit", "vampira",
-    "batman", "lanterna", "godzilla", "kong"],
+    "batman", "lanterna", "godzilla", "kong", "mulhermaravilha", "deadpool"],
   portalSegundos: 10,
   thanosSegundos: 12,
 };

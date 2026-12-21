@@ -179,8 +179,9 @@ nesse slot e limita ajudantes ativos a 4), senão a luta não acaba.
 Personagens feitos na base **ainda não** entram como rosto/habilidade
 misturável no criador visual — ele mistura os 12 do elenco feito à mão
 (Homem de Ferro até Darkseid). Gambit, Vampira, Batman, Lanterna Verde,
-Godzilla e Kong lutam normal em todos os seletores (1x1, todos contra
-todos, 2x2, chefe e torneio), inclusive contra personagens criados no
+Godzilla, Kong, Mulher-Maravilha e Deadpool lutam normal em todos os
+seletores (1x1, todos contra todos, 2x2, chefe, torneio e infinito),
+inclusive contra personagens criados no
 criador, mas os golpes deles não aparecem nos slots do criador: o criador
 reaproveita os hooks dos personagens de `chars.js`, e ligar a base nele é
 um passo futuro (registrar a descrição da base também na lista de
@@ -225,17 +226,39 @@ vira cura) e `marca` (tiro/onda/corte/magia/teia/raio/explosao).
 | `lentidao` | `modo`: `"tiro"` ou `"area"`, mais `centro` |
 | `aliado` | `vida`, `modo`: `"soco"` ou `"tiro"`, `nome_aliado`; máximo 6 vivos |
 | `transformacao` | só ULT: `dano_extra`, `resistencia`, `tamanho`, `efeito` + `intervalo` |
+| `bumerangue` | vai e volta acertando nas duas passagens (ex.: Batarangue) |
+| `fumaca` | some invulnerável por `duracao` s e bate por trás (ex.: Bomba de Fumaça) |
+| `veiculo` | atravessa a arena atropelando; `morcegos` persegue se errar (ex.: Batmóvel) |
+| `construto` | objeto gigante cai no alvo, com `lentidao` (ex.: Punho do Lanterna) |
+| `anel` | anel em volta pulsando ondas por `duracao` s (ex.: Juramento) |
+| `armadilha_explosiva` | explode em área e deixa casca que atordoa (ex.: Banana Explosiva) |
+| `machadadas` | golpes em arco em sequência, último atordoa (ex.: Machado Ancestral) |
+| `raio_continuo` | raio mirado por `duracao` s, `dano_por_segundo` (ex.: Bafo Atômico) |
+| `laco` | enrola no inimigo, segura e arremessa (ex.: Laço da Verdade) |
+| `roubo_especial` | agarra, drena e rouba o especial a 70% (ex.: Toque Absorvente) |
+| `absorcao` | agarra drenando e arremessa na parede (ex.: Absorção Total) |
+| `cone` | cone na frente, com lentidão (ex.: Sopro Congelante) |
 
 Passivas: `regeneracao` (`por_segundo`), `furia` (`dano_extra` com vida
-baixa), `escudo_periodico` (`intervalo` em s **ou** `a_cada_vida`, ex.
-0,25), `desvio` (`chance`), `resistencia` (`reducao`), `roubo_de_vida`
-(`fracao`), `sorte` (`chance`, `multiplicador`), `velocidade` (`extra`).
+baixa), `furia_limiar` (bônus abaixo de um limiar de vida), `carga_tempo`
+(dano sobe com o tempo), `carga_ult`, `dreno_contato` (cura por golpe corpo
+a corpo), `esquiva_primeira`, `escudo_periodico` (`intervalo` em s **ou**
+`a_cada_vida`, ex. 0,25), `desvio` (`chance`), `resistencia` (`reducao`),
+`roubo_de_vida` (`fracao`), `sorte` (`chance`, `multiplicador`),
+`velocidade` (`extra`), `aliado_periodico`, `coragem`, `firmeza`.
 Tiros aceitam `desenho: "carta"`, `sequencia`, `dano_ultimo`,
-`empurrao_ultimo`, `area_raio`/`area_dano`; personagem aceita `cor_time`,
-`cor_borda` e `ficha`. Rosto: olhos bravos/redondos/lentes/fechados/
-vermelhos, boca sorriso/sorriso_lado/reta/dentes/aberta, detalhe
-nenhum/cabelo/chifres/orelhas/mascara/faixa/capuz, mais `detalhe2:
-"cabelo_espetado"` com `cor_detalhe2`. Exemplo completo: `chars/gambit.py`. Erro de digitação para com mensagem em português dizendo o que
+`empurrao_ultimo`, `area_raio`/`area_dano`, `carrega` (aviso antes do
+golpe) e `veneno`; personagem aceita `cor_time`, `cor_borda`,
+`soco_contato` e `ficha`. Rosto: olhos bravos/redondos/lentes/fechados/
+vermelhos/amendoados/brancos_angulares/amarelos, boca
+sorriso/sorriso_lado/reta/dentes/aberta/seria/batom/presas, detalhe
+nenhum/cabelo/cabelo_longo/chifres/orelhas/mascara/mascara_morcego/
+mascara_domino/mascara_deadpool/mascara_capitao/focinho_dentes/
+focinho_presas/cabelo_barba/caveira/capacete/faixa/capuz, `detalhe2`
+(cabelo_espetado/cabelo_curto/cabelo_superman/tiara/faixa_mecha/faixa) e
+`atras` (orelhas_morcego/placas_dorsais/asas), com cores próprias.
+Exemplos completos: `chars/gambit.py`, `chars/batman.py`,
+`chars/mulhermaravilha.py`. Erro de digitação para com mensagem em português dizendo o que
 corrigir.
 
 Para testar no motor, na pasta `pacote-jocasta/motor/`:
@@ -248,7 +271,17 @@ python3 batalha.py exemplo_base hulk # vídeo completo, já equilibrado
 ```
 
 Meta igual à do site: 40–60% de vitórias e luta de 35–55 s depois do
-equilíbrio do `batalha.py`. Build muito defensiva (escudo + cura + lentidão
+equilíbrio do `batalha.py`.
+
+**Estado da sincronização (21/12/2026):** site e motor Python (pacote
+próprio, versão 1.3-jocasta) têm o mesmo elenco de 19 personagens (Darkseid
+é chefe nos dois mundos; no Python ele ainda não tem arquivo próprio), os
+mesmos power-ups — incluindo ímã, espelho, bomba-relógio e cogumelo — e os
+mesmos eventos raros (Arena Quebrou, Joia da Realidade, Portal e Thanos
+invasor; no Python, force com `EVENTO=portal` etc. e power-ups com
+`FORCE_PU=ima,espelho,relogio,cogumelo`). Thor, Loki, Capitão América,
+Caveira Vermelha e Superman, que no site vivem em `chars.js`, no Python
+são arquivos curtos da base, com os mesmos números. Build muito defensiva (escudo + cura + lentidão
 juntos) alonga a luta; se passar de 1 minuto sempre, troque um slot por dano.
 
 ## 8. Mandar para a Ultronica programar no motor dela
