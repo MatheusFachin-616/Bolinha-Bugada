@@ -231,19 +231,24 @@
     const m = P.mult; const adj = P.names.length === 2 && (m[0] !== 1 || m[1] !== 1) ? ` · ajuste de dano ${m[0] !== 1 ? "esquerda" : "direita"} ×${max(...m).toFixed(2)}` : "";
     $("endtxt").textContent = msg + adj; $("end").classList.add("on");
     P.result = fightResult(E);
+    if (window.BBRanking) window.BBRanking.record(P.result, "assistida");
     if (P.onDone) $("tourback").hidden = false;
     if (REC.mr) REC.stopT = setTimeout(stopRecording, 1300);  // rabinho com o vencedor na tela
   }
   function fightResult(E) {
     return {
       winnerIdx: E.winner ? E.winner.slot : null,
+      winnerGroup: E.winnerGroup,
+      names: E.names.slice(), mode: E.mode, teams: E.teams.slice(),
       secs: Math.round((E.end_f !== null ? E.end_f : E.f) / FPS),
       hp: E.balls.map(b => Math.max(0, Math.round(b.hp))),
     };
   }
   function simulate(a, b, seed) {  // mesma luta 1x1 do motor, sem desenhar (torneio: simular rápido)
     const mult = S.balance ? balanceFor(a, b) : [1, 1];
-    return fightResult(simOnce([a, b], seed, mult, "1x1"));
+    const res = fightResult(simOnce([a, b], seed, mult, "1x1"));
+    if (window.BBRanking) window.BBRanking.record(res, "simulada");
+    return res;
   }
   function loop(now) {
     raf = requestAnimationFrame(loop);

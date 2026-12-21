@@ -44,6 +44,7 @@
       w = res.hp[1] > res.hp[0] ? 1 : 0;
     }
     T.results[i] = { w, secs: res.secs, hp: res.hp, seed: seedOf(i), sim: !!sim, timeout };
+    if (i === 6 && window.BBRanking) window.BBRanking.champion(pair(6)[w]);
     save(); render();
   }
 
