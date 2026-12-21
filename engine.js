@@ -77,6 +77,10 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     const u = new Unit(CH[i].NAME, CH[i].BODY, SPAWN[i][0], SPAWN[i][1], round(SIZES[CH[i].SIZE] * ESCALA4), MAXHP, i, true);
     u.ch = CH[i]; u.slot = i; return u;
   });
+  if (opts.carry && N === 2) {  // modo infinito: o campeao (lado esquerdo) mantem vida/ULT
+    balls[0].hp = balls[0].shown = balls[0].trail = clamp(opts.carry.hp, 1, MAXHP);
+    balls[0].ult = clamp(opts.carry.ult || 0, 0, 100);
+  }
   if (CHEFE) {  // chefe gigante turbinado: vida e raio escalados (ficha em chefe.js)
     const boss = balls[3];
     boss.isBoss = true; boss.base_r = boss.r = CHEFE.raio;

@@ -49,7 +49,7 @@
     if (!["thanos_chefe", "darkseid_chefe"].includes(S.chefe)) S.chefe = "thanos_chefe";
     if (!Array.isArray(S.picks) || S.picks.length !== 4) S.picks = [S.a, S.b, "gambit", "vampira"];
     S.picks = S.picks.map(k => CHARS[k] && k !== "darkseid" ? k : "aranha");
-    if (!["1x1", "ffa", "2v2", "chefe"].includes(S.mode)) S.mode = "1x1";
+    if (!["1x1", "ffa", "2v2", "chefe", "infinito"].includes(S.mode)) S.mode = "1x1";
     for (const gid of ["gridA", "gridB", "grid0", "grid1", "grid2", "grid3"]) {
       const g = $(gid); if (!g._get) continue;
       for (const btn of g.children) btn.setAttribute("aria-pressed", String(btn.dataset.k === g._get()));
@@ -59,8 +59,8 @@
       $("name" + i).textContent = nameOf(S.picks[i]);
       $("lab" + i).textContent = S.mode === "chefe" ? `Time · herói ${i + 1}` : S.mode === "2v2" ? `Time ${i < 2 ? 1 : 2} · lutador ${i + 1}` : `Lutador ${i + 1}`;
     }
-    $("duo").hidden = S.mode !== "1x1";
-    $("quad").hidden = S.mode === "1x1";
+    $("duo").hidden = S.mode !== "1x1" && S.mode !== "infinito";
+    $("quad").hidden = S.mode === "1x1" || S.mode === "infinito";
     $("side3").hidden = S.mode === "chefe";
     $("bossside").hidden = S.mode !== "chefe";
     $("chefe-sel").value = S.chefe;
@@ -69,13 +69,15 @@
       ? "<li>Raio Ômega em zigue-zague perseguindo, girando o alvo</li><li>Invocação de Parademônios voadores</li><li>Passiva Puro Aço: quase não sofre lentidão nem empurrão</li><li>ULT Sanção Ômega: rajada de raios em zigue-zague</li>"
       : "<li>Orbe da Manopla que explode em área, girando o alvo</li><li>Raio em cadeia nos três e invocação de chitauris</li><li>Passiva Titã Louco: quase não sofre lentidão, congelamento nem empurrão; fica furioso abaixo de 35% de vida</li><li>ULT Estalo Infinito: onda que atinge o time todo</li>";
     $("rand4").textContent = S.mode === "chefe" ? "Sortear 3 heróis" : "Sortear 4 lutadores";
-    for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).setAttribute("aria-pressed", String(S.mode === m));
+    for (const m of ["1x1", "ffa", "2v2", "chefe", "infinito"]) $("mode-" + m).setAttribute("aria-pressed", String(S.mode === m));
     $("quadnote").textContent = S.mode === "chefe"
       ? `Mapa maior: os 3 heróis juntos contra o ${nameOf(S.chefe)} gigante. O time vence se derrubar o chefe; ele vence se derrubar os três. Espelho liberado.`
       : S.mode === "2v2"
       ? "Mapa maior, times de 2 (lutadores 1+2 contra 3+4): vence o time que sobrar de pé. Espelho liberado."
       : "Mapa maior, cada um por si: o último de pé vence. Espelho liberado.";
-    $("balnote").textContent = S.mode === "1x1"
+    $("balnote").textContent = S.mode === "infinito"
+      ? "Modo infinito (rei da arena): começa com os dois escolhidos; quem vence fica com a vida e a ULT que tinha (mínimo de 25 de vida) e entra um desafiante sorteado, sem parar, até você apertar ⏹ Parar. Não conta no ranking, pra maratona não distorcer."
+      : S.mode === "1x1"
       ? "Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%."
       : S.mode === "chefe"
       ? "No modo chefe o desafio é o ajuste fixo medido do modo (vida e dano do chefe calibrados p/ o time vencer cerca de metade das lutas); o botão acima vale só pro 1x1."
@@ -108,7 +110,7 @@
       : "Este evento acontece nesta luta, poucos segundos depois que ela começa. Vale também nas lutas do torneio.";
   }
   buildAllGrids(); refresh();
-  for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
+  for (const m of ["1x1", "ffa", "2v2", "chefe", "infinito"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
   $("rand4").addEventListener("click", () => {
     const pool = order().slice(), antes = S.picks.slice(); S.picks = [];
     const n = S.mode === "chefe" ? 3 : 4;
@@ -131,8 +133,8 @@
   $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
 
   // ---------- equilibrio automatico (igual ao batalha.py) ----------
-  function simOnce(names, seed, mult, mode, evento) {
-    const E = names.length > 2 ? Battle(names, seed, { mode, mult, evento }) : Battle(names[0], names[1], seed, mult, { evento });
+  function simOnce(names, seed, mult, mode, evento, carry) {
+    const E = names.length > 2 ? Battle(names, seed, { mode, mult, evento }) : Battle(names[0], names[1], seed, mult, { evento, carry });
     while (E.end_f === null && E.f <= 150 * FPS) { E.step(); E.f++; } return E;
   }
   function balanceFor(a, b) {
@@ -190,6 +192,13 @@
       if (b.ch && b.ch.warm) try { b.ch.warm(E, b); } catch (e) {}
     }
   }
+  const INF = { ativo: false, parado: false, streak: 0, total: 0, recorde: 0, campeao: null, timer: 0 };
+  function infPlacar() {
+    const el = $("infplacar");
+    el.hidden = !INF.ativo;
+    if (INF.ativo) el.textContent = `👑 ${nameOf(INF.campeao)} · ${INF.streak} vitória${INF.streak === 1 ? "" : "s"} seguida${INF.streak === 1 ? "" : "s"} · luta ${INF.total + 1} · recorde ${INF.recorde}`;
+    $("infstop").hidden = !INF.ativo;
+  }
   function start(names, seed, mode, opts) {
     stopRecording();
     mode = mode || (names.length > 2 ? "ffa" : "1x1");
@@ -203,15 +212,16 @@
     setTimeout(() => {
       const mult = names.length === 2 && S.balance ? balanceFor(names[0], names[1]) : names.map(() => 1);
       const evento = S.evento && S.evento !== "aleatorio" ? S.evento : undefined;
-      const pre = simOnce(names, seed, mult, mode, evento);
-      const E = names.length > 2 ? Battle(names, seed, { mode, mult, arena: S.arena, evento }) : Battle(names[0], names[1], seed, mult, { arena: S.arena, evento });
-      const scale = sizeCanvas(0, S.record ? (QMAX >= 720 ? 1080 : 720) : 0); perf.n = 0; perf.sum = 0; perf.cool = 30;
+      const carry = opts && opts.carry;
+      const pre = simOnce(names, seed, mult, mode, evento, carry);
+      const E = names.length > 2 ? Battle(names, seed, { mode, mult, arena: S.arena, evento }) : Battle(names[0], names[1], seed, mult, { arena: S.arena, evento, carry });
+      const scale = sizeCanvas(0, S.record && mode !== "infinito" ? (QMAX >= 720 ? 1080 : 720) : 0); perf.n = 0; perf.sum = 0; perf.cool = 30;
       const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null, bgForma: null };
       warm(E);
       P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false, onDone: (opts && opts.onDone) || null, result: null };
       $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
       lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
-      if (S.record) startRecording();
+      if (S.record && mode !== "infinito") startRecording();
     }, 30);
   }
   const SLOW_N = 20, SLOW_K = 3, ZOOM_MAX = 1.6;
@@ -258,6 +268,25 @@
   }
   function finish() {
     P.done = true; const E = P.E;
+    if (P.mode === "infinito" && INF.ativo && !INF.parado) {
+      INF.total += 1;
+      const w = E.winner;
+      if (w) {
+        const wkey = P.names[w.slot];
+        INF.streak = wkey === INF.campeao ? INF.streak + 1 : 1;
+        INF.campeao = wkey;
+        INF.recorde = max(INF.recorde, INF.streak);
+        INF.carry = { hp: max(25, round(w.hp)), ult: w.ult };
+      } else INF.carry = { hp: max(25, round(E.balls[0].hp)), ult: E.balls[0].ult };
+      infPlacar();
+      INF.timer = setTimeout(() => {
+        if (!INF.ativo || INF.parado) return;
+        const pool = order().filter(k => k !== INF.campeao);
+        const desafiante = pool[Math.floor(Math.random() * pool.length)];
+        start([INF.campeao, desafiante], P.seed + 1, "infinito", { carry: INF.carry });
+      }, 1800);
+      return;
+    }
     let msg;
     if (!E.winner) msg = "Tempo esgotado: ninguém venceu";
     else if (E.mode === "chefe") {
@@ -414,12 +443,25 @@
     const prev = BBCreator.onChange;
     BBCreator.onChange = () => { if (prev) prev(); buildAllGrids(); drawIcons(); refresh(); };
   }
-  $("go").addEventListener("click", () => start(
-    S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), S.chefe] : S.picks.slice(),
-    S.seed, S.mode));
+  $("go").addEventListener("click", () => {
+    if (S.mode === "infinito") {
+      INF.ativo = true; INF.parado = false; INF.streak = 0; INF.total = 0; INF.campeao = S.a; INF.carry = null;
+      infPlacar(); start([S.a, S.b], S.seed, "infinito"); return;
+    }
+    INF.ativo = false; infPlacar();
+    start(S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), S.chefe] : S.picks.slice(), S.seed, S.mode);
+  });
+  $("infstop").addEventListener("click", () => {
+    INF.parado = true; clearTimeout(INF.timer);
+    if (P) P.done = true;
+    $("endtxt").textContent = `👑 Fim da maratona: ${INF.total} luta${INF.total === 1 ? "" : "s"} · recorde de ${INF.recorde} vitória${INF.recorde === 1 ? "" : "s"} seguida${INF.recorde === 1 ? "" : "s"}${INF.campeao ? ` · último rei: ${nameOf(INF.campeao)} (${INF.streak} seguida${INF.streak === 1 ? "" : "s"})` : ""}`;
+    $("again").hidden = true; $("next").hidden = true; $("back2").hidden = false;
+    $("end").classList.add("on");
+    INF.ativo = false; infPlacar();
+  });
   $("again").addEventListener("click", () => start(P.names, P.seed, P.mode));
   $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.names, S.seed, P.mode); });
-  const back = () => { stopRecording(); cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
+  const back = () => { INF.ativo = false; INF.parado = true; clearTimeout(INF.timer); infPlacar(); stopRecording(); cancelAnimationFrame(raf); P = null; $("arena").classList.remove("on"); $("setup").style.display = ""; refresh(); };
   $("back").addEventListener("click", back); $("back2").addEventListener("click", back);
   $("tourback").addEventListener("click", () => {
     const cb = P && P.onDone, res = P && P.result;
