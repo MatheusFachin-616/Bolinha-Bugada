@@ -5,7 +5,7 @@
   const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
   const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
-  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false, arena: "auto" };
+  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false, arena: "auto", evento: "aleatorio" };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("bb_setup", JSON.stringify(S)); } catch (e) {} };
   const multCache = {};
@@ -91,6 +91,15 @@
         ? `Automática: a seed sorteia um dos lutadores e a luta acontece na arena da casa dele (${casas.join(" ou ")}).`
         : "Automática: personagem criado não tem arena da casa, então vale a clássica na cor dele — ou escolha um tema acima.";
     }
+    if (!["aleatorio", "garantido", "arena", "joia", "portal", "thanos"].includes(S.evento)) S.evento = "aleatorio";
+    $("evento-sel").value = S.evento;
+    $("eventonote").textContent = S.mode === "chefe"
+      ? "No modo chefe os eventos não entram (o chefe já é o evento); a opção vale nos outros modos e no torneio."
+      : S.evento === "aleatorio"
+      ? "Evento raro: no máximo 1 por luta e só de vez em quando, como sempre foi."
+      : S.evento === "garantido"
+      ? "Evento garantido: um dos quatro eventos acontece nesta luta (sorteado), poucos segundos depois que ela começa. Vale também nas lutas do torneio."
+      : "Este evento acontece nesta luta, poucos segundos depois que ela começa. Vale também nas lutas do torneio.";
   }
   buildAllGrids(); refresh();
   for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
@@ -110,12 +119,13 @@
     $("arena-sel").addEventListener("change", () => { S.arena = $("arena-sel").value; save(); refresh(); });
     refresh();
   }
+  $("evento-sel").addEventListener("change", () => { S.evento = $("evento-sel").value; save(); refresh(); });
   $("snd").addEventListener("change", () => { S.sound = $("snd").checked; save(); });
   $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
 
   // ---------- equilibrio automatico (igual ao batalha.py) ----------
-  function simOnce(names, seed, mult, mode) {
-    const E = names.length > 2 ? Battle(names, seed, { mode, mult }) : Battle(names[0], names[1], seed, mult);
+  function simOnce(names, seed, mult, mode, evento) {
+    const E = names.length > 2 ? Battle(names, seed, { mode, mult, evento }) : Battle(names[0], names[1], seed, mult, { evento });
     while (E.end_f === null && E.f <= 150 * FPS) { E.step(); E.f++; } return E;
   }
   function balanceFor(a, b) {
@@ -185,8 +195,9 @@
     $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
     setTimeout(() => {
       const mult = names.length === 2 && S.balance ? balanceFor(names[0], names[1]) : names.map(() => 1);
-      const pre = simOnce(names, seed, mult, mode);
-      const E = names.length > 2 ? Battle(names, seed, { mode, mult, arena: S.arena }) : Battle(names[0], names[1], seed, mult, { arena: S.arena });
+      const evento = S.evento && S.evento !== "aleatorio" ? S.evento : undefined;
+      const pre = simOnce(names, seed, mult, mode, evento);
+      const E = names.length > 2 ? Battle(names, seed, { mode, mult, arena: S.arena, evento }) : Battle(names[0], names[1], seed, mult, { arena: S.arena, evento });
       const scale = sizeCanvas(0, S.record ? (QMAX >= 720 ? 1080 : 720) : 0); perf.n = 0; perf.sum = 0; perf.cool = 30;
       const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null, bgForma: null };
       warm(E);
@@ -390,6 +401,7 @@
     recInfo() { return { supported: recSupported(), mime: recMime(), recording: !!REC.mr, state: REC.mr ? REC.mr.state : null, lastErr: REC.lastErr || null, file: REC.file ? { name: REC.file.name, size: REC.file.size, type: REC.file.type } : null, canvas: [cv.width, cv.height] }; },
     fightTournament(a, b, seed, backLabel, onDone) { start([a, b], seed, "1x1", { backLabel, onDone }); },
     arenaInfo() { return { escolha: S.arena, atual: P ? P.E.arenaTema : null, temas: typeof BB_ARENAS !== "undefined" ? BB_ARENAS.lista : [] }; },
+    eventoInfo() { return { escolha: S.evento, forcado: P ? P.E.eventoForcado : null, agendado: P ? P.E.eventoAgendado : null, evento: P ? P.E.evento : null }; },
   };
   if (typeof BBCreator !== "undefined") {
     const prev = BBCreator.onChange;

@@ -105,6 +105,8 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
   E.eventoForcado = opts.evento || (typeof BB_EVENTO_FORCADO !== "undefined" ? BB_EVENTO_FORCADO : null);
   E.eventoAgendado = null;
   if (E.mode !== "chefe") {
+    if (E.eventoForcado === "garantido")  // opcao da interface: sorteia um dos quatro
+      E.eventoForcado = erng.choice(["arena", "joia", "portal", "thanos"]);
     if (E.eventoForcado && E.eventoForcado !== "arena")
       E.eventoAgendado = { tipo: E.eventoForcado === "circulo" || E.eventoForcado === "octogono" ? "joia" : E.eventoForcado, forma: E.eventoForcado === "circulo" || E.eventoForcado === "octogono" ? E.eventoForcado : null, em: 5 * FPS };
     else if (!E.eventoForcado) {

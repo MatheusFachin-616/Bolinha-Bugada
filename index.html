@@ -47,8 +47,8 @@ h1 span{color:var(--acc)}
 .seed{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
 .seed label{font-weight:900;font-size:15px}
 .seed input[type=number]{width:120px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 12px;font-size:18px;font-weight:900}
-.seed label[for=arena-sel]{font-weight:900;font-size:15px}
-#arena-sel{flex:1;min-width:180px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 10px;font-weight:700;color:var(--ink)}
+.seed label[for=arena-sel],.seed label[for=evento-sel]{font-weight:900;font-size:15px}
+#arena-sel,#evento-sel{flex:1;min-width:180px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 10px;font-weight:700;color:var(--ink)}
 .btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1d2030;font-weight:900;font-size:15px}
 .tog{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
 .tog input{width:22px;height:22px;accent-color:var(--acc)}
@@ -185,6 +185,15 @@ details#ranking summary span{color:var(--acc)}
     <div class="row"><label for="seed">Seed</label><input id="seed" type="number" min="1" max="999999" value="7" inputmode="numeric"><button class="btn" id="rand" type="button">Sortear</button></div>
     <div class="row" style="margin-top:10px"><label for="arena-sel">Arena</label><select id="arena-sel" aria-label="Arena temática"></select></div>
     <p class="note" id="arenanote"></p>
+    <div class="row" style="margin-top:10px"><label for="evento-sel">Evento</label><select id="evento-sel" aria-label="Evento da batalha">
+      <option value="aleatorio">Aleatório (raro, como sempre)</option>
+      <option value="garantido">Garantido (sorteia um evento)</option>
+      <option value="arena">Arena Quebrou</option>
+      <option value="joia">Joia da Realidade</option>
+      <option value="portal">Portal ajudante</option>
+      <option value="thanos">Thanos invasor</option>
+    </select></div>
+    <p class="note" id="eventonote"></p>
     <div class="row">
       <label class="tog"><input type="checkbox" id="snd" checked> Som</label>
       <label class="tog"><input type="checkbox" id="bal" checked> Equilibrar dano</label>
@@ -285,26 +294,26 @@ details#ranking summary span{color:var(--acc)}
   </div>
 </section>
 <div id="recdone" role="status"><p id="recinfo"></p><div class="row"><button class="btn" id="recdl" type="button">Baixar vídeo</button><button class="btn" id="recshare" type="button" hidden>Compartilhar</button><button class="btn" id="recclose" type="button">Fechar</button></div></div>
-<script src="core.js?v=21"></script>
-<script src="sprites.js?v=21"></script>
-<script src="engine.js?v=21"></script>
-<script src="draw.js?v=21"></script>
-<script src="arenas.js?v=21"></script>
-<script src="chars.js?v=21"></script>
-<script src="audio.js?v=21"></script>
-<script src="creator.js?v=21"></script>
-<script src="base-personagem.js?v=21"></script>
-<script src="personagem-gambit.js?v=21"></script>
-<script src="personagem-vampira.js?v=21"></script>
-<script src="personagem-batman.js?v=21"></script>
-<script src="personagem-lanterna.js?v=21"></script>
-<script src="personagem-godzilla.js?v=21"></script>
-<script src="personagem-kong.js?v=21"></script>
-<script src="personagem-exemplo.js?v=21"></script>
-<script src="chefe.js?v=21"></script>
-<script src="eventos.js?v=21"></script>
-<script src="app.js?v=21"></script>
-<script src="torneio.js?v=21"></script>
-<script src="ranking.js?v=21"></script>
+<script src="core.js?v=22"></script>
+<script src="sprites.js?v=22"></script>
+<script src="engine.js?v=22"></script>
+<script src="draw.js?v=22"></script>
+<script src="arenas.js?v=22"></script>
+<script src="chars.js?v=22"></script>
+<script src="audio.js?v=22"></script>
+<script src="creator.js?v=22"></script>
+<script src="base-personagem.js?v=22"></script>
+<script src="personagem-gambit.js?v=22"></script>
+<script src="personagem-vampira.js?v=22"></script>
+<script src="personagem-batman.js?v=22"></script>
+<script src="personagem-lanterna.js?v=22"></script>
+<script src="personagem-godzilla.js?v=22"></script>
+<script src="personagem-kong.js?v=22"></script>
+<script src="personagem-exemplo.js?v=22"></script>
+<script src="chefe.js?v=22"></script>
+<script src="eventos.js?v=22"></script>
+<script src="app.js?v=22"></script>
+<script src="torneio.js?v=22"></script>
+<script src="ranking.js?v=22"></script>
 </body>
 </html>

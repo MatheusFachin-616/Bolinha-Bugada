@@ -12,9 +12,10 @@
 // Os tres sorteados entram entre 12 s e 28 s, se a luta ainda estiver viva.
 // Se a arena quebrar antes, o evento sorteado e cancelado (maximo 1).
 //
-// TESTE (sem botao, p/ nao estragar a raridade): parametro na URL
-//   ?evento=arena | joia | circulo | octogono | portal | thanos
-// forca o evento aos 5 s de luta. Ex.: index.html?evento=portal
+// INTERFACE: seletor "Evento" na tela inicial (aleatorio raro = padrao,
+// garantido = sorteia um dos quatro, ou um evento especifico). O forcado
+// entra aos 5 s de luta. Tambem funciona pela URL, p/ teste:
+//   ?evento=garantido | arena | joia | circulo | octogono | portal | thanos
 "use strict";
 const BB_EVENTOS = {
   chanceJoia: 0.015,
@@ -30,7 +31,7 @@ const BB_EVENTOS = {
 const BB_EVENTO_FORCADO = (() => {
   try {
     const v = new URLSearchParams(location.search).get("evento");
-    return ["arena", "joia", "circulo", "octogono", "portal", "thanos"].includes(v) ? v : null;
+    return ["garantido", "arena", "joia", "circulo", "octogono", "portal", "thanos"].includes(v) ? v : null;
   } catch (e) { return null; }
 })();
 if (typeof window !== "undefined") { window.BB_EVENTOS = BB_EVENTOS; window.BB_EVENTO_FORCADO = BB_EVENTO_FORCADO; }
