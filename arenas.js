@@ -87,7 +87,7 @@ const BB_ARENAS = (() => {
         }
         ctx.globalAlpha = 1;
       } },
-    { id: "espaco", nome: "Espaço profundo", casa: ["lanterna", "superman", "thanos_chefe"],
+    { id: "espaco", nome: "Espaço profundo", casa: ["lanterna", "superman", "thanos_chefe", "darkseid_chefe"],
       pal: { border: [84, 116, 134], grid: [30, 42, 68], floor: [11, 15, 30], bg: [6, 8, 17] },
       desenha(ctx, d, R, rng) {
         grad(ctx, R, [15, 19, 40], [8, 10, 24]);

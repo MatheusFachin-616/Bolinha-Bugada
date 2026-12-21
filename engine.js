@@ -40,7 +40,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
   const CH = names.map(k => CHARS[k]);
   E.mode = N > 2 ? (opts.mode === "2v2" ? "2v2" : opts.mode === "chefe" ? "chefe" : "ffa") : "1x1";
   E.teams = opts.teams || (N === 2 ? [0, 1] : E.mode === "2v2" ? [0, 0, 1, 1] : E.mode === "chefe" ? [0, 0, 0, 1] : names.map((_, i) => i));
-  const CHEFE = E.mode === "chefe" ? (typeof BB_CHEFE !== "undefined" ? BB_CHEFE : { hp: 640, raio: 132, dano: 1 }) : null;
+  const CHEFE = E.mode === "chefe" ? ((typeof BB_CHEFES !== "undefined" && BB_CHEFES[names[3]]) || (typeof BB_CHEFE !== "undefined" ? BB_CHEFE : { hp: 640, raio: 132, dano: 1 })) : null;
   E.groupOf = team => E.teams[team];
   E.names = names.slice();
   const rng = new Rng(SEED), crng = new Rng(SEED + 12345), drng = new Rng(SEED + 777);  // drng = so desenho

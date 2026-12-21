@@ -13,6 +13,12 @@ const BB_CHEFE = {
   raio: 132,      // gigante: maior que o "grande" do elenco (96)
   dano: 1.34,      // multiplicador de dano do chefe (alem do ajuste do modo 4)
 };
+// Darkseid virou chefe em 21/12 (saiu do elenco normal; o personagem
+// continua em chars.js p/ criador/ranking/salvos antigos nao quebrarem)
+const BB_CHEFES = {
+  thanos_chefe: BB_CHEFE,
+  darkseid_chefe: { id: "darkseid_chefe", hp: 930, raio: 130, dano: 1.22 },
+};
 
 (() => {
   const COLOR = [196, 132, 255], ULT_COL = [255, 205, 70];
@@ -286,4 +292,36 @@ const BB_CHEFE = {
   };
   C.warm = () => { for (let k = 0; k < 24; k++) minionSpr(k * TAU / 24); };
   CHARS[BB_CHEFE.id] = C;
+})();
+
+// ===== DARKSEID CHEFE: reaproveita os golpes do Darkseid (chars.js) em
+// escala de chefe — Raio Omega em zigue-zague girando o alvo, Parademonios
+// e ULT Sancao Omega. Vida/raio/dano em BB_CHEFES.darkseid_chefe.
+(() => {
+  const base = CHARS.darkseid;
+  if (!base) return;
+  const C = {
+    ...base,
+    NAME: "DARKSEID CHEFE",
+    FICHA: ["Raio Ômega · 2s", "Parademônios · 8s", "Passiva: Puro Aço", "ULT: Sanção Ômega"],
+    basic(E, me, ox, oy, mult = 1.0) {
+      // gira o alvo entre os tres herois, igual ao orbe do Thanos
+      ox = ox ?? me.x; oy = oy ?? me.y;
+      const alvos = E.balls.filter(u => !u.dead && u.hp > 0 && E.groupOf(u.team) !== E.groupOf(me.team));
+      if (!alvos.length) return;
+      me.st.rot = (me.st.rot || 0) + 1;
+      // dois raios por vez, em herois diferentes (chefe contra tres)
+      for (let j = 0; j < 2; j++) {
+        const tg = alvos[(me.st.rot + j) % alvos.length];
+        const ang = atan2(tg.y - oy, tg.x - ox);
+        const desvio = E.rng.random() < 0.5 ? -0.55 : 0.55;
+        E.shots.push({ x: ox + cos(ang) * (me.r + 6), y: oy + sin(ang) * (me.r + 6),
+          vx: cos(ang + desvio) * 21, vy: sin(ang + desvio) * 21,
+          team: me.team, col: [255, 90, 70], glow: [170, 30, 25], dmg: 9 * mult, r: 15,
+          trail: [], trail_n: 12, home: 0.085, kind: "omega", tipo: "raio" });
+      }
+      E.ev("zap", ox);
+    },
+  };
+  CHARS.darkseid_chefe = C;
 })();

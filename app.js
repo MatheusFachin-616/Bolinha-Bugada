@@ -1,11 +1,11 @@
 // ===== tela: escolha dos lutadores, equilibrio, e a luta tocando ao vivo =====
 {
-  const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom", "thor", "loki", "capitao", "caveira", "superman", "darkseid"];
+  const BASE_ORDER = ["ferro", "destino", "hulk", "wolverine", "aranha", "venom", "thor", "loki", "capitao", "caveira", "superman"];  // darkseid virou chefe (21/12)
   const SHORT = { ferro: "Homem de Ferro", destino: "Doutor Destino", hulk: "Hulk", wolverine: "Wolverine", aranha: "Homem-Aranha", venom: "Venom", thor: "Thor", loki: "Loki", capitao: "Capitão América", caveira: "Caveira Vermelha", superman: "Superman", darkseid: "Darkseid" };
   const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
-  const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
+  const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : k === "darkseid_chefe" ? "Darkseid Chefe" : (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
-  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false, arena: "auto", evento: "aleatorio" };
+  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false, arena: "auto", evento: "aleatorio", chefe: "thanos_chefe" };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("bb_setup", JSON.stringify(S)); } catch (e) {} };
   const multCache = {};
@@ -37,17 +37,18 @@
     x.drawImage(spr, S0 / 2 - sz / 2, S0 / 2 - sz / 2, sz, sz);
   }
   function drawIcons() {
-    drawIcon($("bossicon"), "thanos_chefe", PI);
+    drawIcon($("bossicon"), S.chefe === "darkseid_chefe" ? "darkseid_chefe" : "thanos_chefe", PI);
     for (const btn of document.querySelectorAll("#gridA .pick, #gridB .pick, #grid0 .pick, #grid1 .pick, #grid2 .pick, #grid3 .pick")) {
       const gid = btn.closest(".grid").id; const side = (gid === "gridB" || gid === "grid1" || gid === "grid3") ? PI : 0;
       drawIcon(btn.querySelector("canvas"), btn.dataset.k, side);
     }
   }
   function refresh() {
-    if (!CHARS[S.a]) S.a = "aranha";
-    if (!CHARS[S.b]) S.b = "venom";
+    if (!CHARS[S.a] || S.a === "darkseid") S.a = "aranha";
+    if (!CHARS[S.b] || S.b === "darkseid") S.b = "venom";
+    if (!["thanos_chefe", "darkseid_chefe"].includes(S.chefe)) S.chefe = "thanos_chefe";
     if (!Array.isArray(S.picks) || S.picks.length !== 4) S.picks = [S.a, S.b, "gambit", "vampira"];
-    S.picks = S.picks.map(k => CHARS[k] ? k : "aranha");
+    S.picks = S.picks.map(k => CHARS[k] && k !== "darkseid" ? k : "aranha");
     if (!["1x1", "ffa", "2v2", "chefe"].includes(S.mode)) S.mode = "1x1";
     for (const gid of ["gridA", "gridB", "grid0", "grid1", "grid2", "grid3"]) {
       const g = $(gid); if (!g._get) continue;
@@ -62,10 +63,15 @@
     $("quad").hidden = S.mode === "1x1";
     $("side3").hidden = S.mode === "chefe";
     $("bossside").hidden = S.mode !== "chefe";
+    $("chefe-sel").value = S.chefe;
+    $("bossname").textContent = nameOf(S.chefe);
+    $("bossdesc").innerHTML = S.chefe === "darkseid_chefe"
+      ? "<li>Raio Ômega em zigue-zague perseguindo, girando o alvo</li><li>Invocação de Parademônios voadores</li><li>Passiva Puro Aço: quase não sofre lentidão nem empurrão</li><li>ULT Sanção Ômega: rajada de raios em zigue-zague</li>"
+      : "<li>Orbe da Manopla que explode em área, girando o alvo</li><li>Raio em cadeia nos três e invocação de chitauris</li><li>Passiva Titã Louco: quase não sofre lentidão, congelamento nem empurrão; fica furioso abaixo de 35% de vida</li><li>ULT Estalo Infinito: onda que atinge o time todo</li>";
     $("rand4").textContent = S.mode === "chefe" ? "Sortear 3 heróis" : "Sortear 4 lutadores";
     for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).setAttribute("aria-pressed", String(S.mode === m));
     $("quadnote").textContent = S.mode === "chefe"
-      ? "Mapa maior: os 3 heróis juntos contra o Thanos Chefe gigante. O time vence se derrubar o chefe; ele vence se derrubar os três. Espelho liberado."
+      ? `Mapa maior: os 3 heróis juntos contra o ${nameOf(S.chefe)} gigante. O time vence se derrubar o chefe; ele vence se derrubar os três. Espelho liberado.`
       : S.mode === "2v2"
       ? "Mapa maior, times de 2 (lutadores 1+2 contra 3+4): vence o time que sobrar de pé. Espelho liberado."
       : "Mapa maior, cada um por si: o último de pé vence. Espelho liberado.";
@@ -78,7 +84,7 @@
     if (typeof BB_ARENAS !== "undefined") {
       if (S.arena !== "auto" && S.arena !== "classica" && !BB_ARENAS.tema(S.arena)) S.arena = "auto";
       $("arena-sel").value = S.arena;
-      const lutadores = S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), "thanos_chefe"] : S.picks;
+      const lutadores = S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), S.chefe] : S.picks;
       const casas = [...new Set(lutadores.map(k => BB_ARENAS.casaDe(k)).filter(Boolean))]
         .map(id => BB_ARENAS.tema(id).nome);
       $("arenanote").textContent = S.arena === "classica"
@@ -86,7 +92,7 @@
         : S.arena !== "auto"
         ? `Arena fixa: ${BB_ARENAS.tema(S.arena).nome}, em qualquer modo (torneio incluso). É só visual, não muda a luta.`
         : S.mode === "chefe"
-        ? "Automática no modo chefe: a luta acontece no Espaço profundo, a arena do Thanos Chefe."
+        ? `Automática no modo chefe: a luta acontece no Espaço profundo, a arena do ${nameOf(S.chefe)}.`
         : casas.length
         ? `Automática: a seed sorteia um dos lutadores e a luta acontece na arena da casa dele (${casas.join(" ou ")}).`
         : "Automática: personagem criado não tem arena da casa, então vale a clássica na cor dele — ou escolha um tema acima.";
@@ -119,7 +125,8 @@
     $("arena-sel").addEventListener("change", () => { S.arena = $("arena-sel").value; save(); refresh(); });
     refresh();
   }
-  $("evento-sel").addEventListener("change", () => { S.evento = $("evento-sel").value; save(); refresh(); });
+  $("evento-sel").addEventListener("change", () => { S.evento = $("evento-sel").value; save(); refresh(); drawIcons(); });
+  $("chefe-sel").addEventListener("change", () => { S.chefe = $("chefe-sel").value; save(); refresh(); drawIcons(); });
   $("snd").addEventListener("change", () => { S.sound = $("snd").checked; save(); });
   $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
 
@@ -257,7 +264,7 @@
       const mates = E.balls.slice(0, 3).map(b => b.name).join(" + ");
       msg = E.winnerGroup === 0
         ? `O time venceu o chefe (${mates}) em ${Math.round(E.end_f / FPS)} s`
-        : `O chefe Thanos venceu o time (${mates}) em ${Math.round(E.end_f / FPS)} s`;
+        : `O ${nameOf(P.names[3])} venceu o time (${mates}) em ${Math.round(E.end_f / FPS)} s`;
     } else if (E.mode === "2v2") {
       const mates = E.balls.filter(b => E.teams[b.slot] === E.winnerGroup).map(b => b.name).join(" + ");
       msg = `Time ${E.winnerGroup + 1} venceu (${mates}) em ${Math.round(E.end_f / FPS)} s`;
@@ -408,7 +415,7 @@
     BBCreator.onChange = () => { if (prev) prev(); buildAllGrids(); drawIcons(); refresh(); };
   }
   $("go").addEventListener("click", () => start(
-    S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), "thanos_chefe"] : S.picks.slice(),
+    S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), S.chefe] : S.picks.slice(),
     S.seed, S.mode));
   $("again").addEventListener("click", () => start(P.names, P.seed, P.mode));
   $("next").addEventListener("click", () => { S.seed = P.seed + 1; save(); refresh(); start(P.names, S.seed, P.mode); });

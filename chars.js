@@ -1534,11 +1534,41 @@ function bb2DrawBolt(dr, pts, col, w = 7) {
     setup(E, me) {
       me.st = { next_para: 5.0 * E.FPS, sanction: null };
       E.SHOT_KINDS.omega = {
+        tick: (E, s) => {
+          // curvas fechadas de 90 graus: a cada 3 quadros gira a velocidade
+          // de repente p/ um lado, alternando — o caminho vira zigue-zague
+          s.zig = (s.zig || 0) + 1;
+          if (s.zig % 3 === 0) {
+            const dir = (s.zig / 3) % 2 ? 1 : -1, an = dir * 0.62;
+            const vx = s.vx * cos(an) - s.vy * sin(an), vy = s.vx * sin(an) + s.vy * cos(an);
+            s.vx = vx; s.vy = vy;
+          }
+        },
         draw: (E, s, ctx, dr) => {
-          // raio em zigue-zague: segmentos entre os pontos do rastro
-          const pts = s.trail.concat([[s.x, s.y]]);
-          if (pts.length > 1) { dr.line(pts, [170, 30, 25], 17); dr.line(pts, [255, 90, 70], 10); dr.line(pts, [255, 235, 215], 4); }
-          dr.ellipse([s.x - 22, s.y - 22, s.x + 22, s.y + 22], [255, 90, 70, 90]);
+          // raio de verdade: linha quebrada afiada, nucleo claro, brilho
+          // vermelho/laranja, ramificacoes e tremulacao entre quadros
+          const bruto = s.trail.concat([[s.x, s.y]]);
+          const pts = [];
+          for (let i = 0; i < bruto.length; i++) {
+            const [x, y] = bruto[i];
+            const [px, py] = bruto[max(0, i - 1)], [nx, ny] = bruto[min(bruto.length - 1, i + 1)];
+            const dx = nx - px, dy = ny - py, L = hypot(dx, dy) || 1;
+            const off = (i % 2 ? 1 : -1) * (13 + ((E.f + i * 7) % 3) * 6);
+            pts.push(i === bruto.length - 1 ? [x, y] : [x - dy / L * off, y + dx / L * off]);
+          }
+          if (pts.length > 1) {
+            dr.line(pts, [255, 90, 40, 80], 26, "round");
+            dr.line(pts, [200, 35, 25], 15);
+            dr.line(pts, [255, 100, 65], 9);
+            dr.line(pts, [255, 240, 220], 3.5);
+            for (let i = 2; i < pts.length - 1; i += 3) {  // ramificacoes
+              const [x, y] = pts[i], a = atan2(pts[i + 1][1] - y, pts[i + 1][0] - x) + ((i + E.f) % 2 ? 1.1 : -1.1);
+              const mx = x + cos(a) * 26, my = y + sin(a) * 26;
+              dr.line([[x, y], [mx, my], [mx + cos(a + 0.7) * 18, my + sin(a + 0.7) * 18]], [255, 130, 80, 190], 4);
+              dr.line([[x, y], [mx, my]], [255, 240, 220, 190], 1.8);
+            }
+          }
+          dr.ellipse([s.x - 26, s.y - 26, s.x + 26, s.y + 26], [255, 90, 70, 90]);
           dr.ellipse([s.x - 18, s.y - 18, s.x + 18, s.y + 18], [255, 110, 85], [150, 35, 28], 3);
           dr.ellipse([s.x - 9, s.y - 9, s.x + 9, s.y + 9], [255, 245, 230]);
         },

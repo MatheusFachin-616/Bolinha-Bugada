@@ -171,9 +171,13 @@ details#ranking summary span{color:var(--acc)}
     <div class="side" id="side2"><h2><span id="lab2">Lutador 3</span> <b id="name2"></b></h2><div class="grid compact" id="grid2"></div></div>
     <div class="side" id="side3"><h2><span id="lab3">Lutador 4</span> <b id="name3"></b></h2><div class="grid compact" id="grid3"></div></div>
     <div class="side" id="bossside" hidden><h2>Chefe <b>3 contra 1</b></h2>
-      <div class="bosspanel"><canvas id="bossicon" width="208" height="208" aria-label="Thanos Chefe"></canvas>
-      <div><div class="bossname">Thanos Chefe</div>
-      <ul><li>Orbe da Manopla que explode em área, girando o alvo</li>
+      <div class="row" style="margin-bottom:10px"><label for="chefe-sel">Chefe</label><select id="chefe-sel" aria-label="Escolher o chefe">
+        <option value="thanos_chefe">Thanos Chefe</option>
+        <option value="darkseid_chefe">Darkseid Chefe</option>
+      </select></div>
+      <div class="bosspanel"><canvas id="bossicon" width="208" height="208" aria-label="Chefe"></canvas>
+      <div><div class="bossname" id="bossname">Thanos Chefe</div>
+      <ul id="bossdesc"><li>Orbe da Manopla que explode em área, girando o alvo</li>
       <li>Raio em cadeia nos três e invocação de chitauris</li>
       <li>Passiva Titã Louco: quase não sofre lentidão, congelamento nem empurrão; fica furioso abaixo de 35% de vida</li>
       <li>ULT Estalo Infinito: onda que atinge o time todo</li></ul></div></div>
@@ -294,28 +298,28 @@ details#ranking summary span{color:var(--acc)}
   </div>
 </section>
 <div id="recdone" role="status"><p id="recinfo"></p><div class="row"><button class="btn" id="recdl" type="button">Baixar vídeo</button><button class="btn" id="recshare" type="button" hidden>Compartilhar</button><button class="btn" id="recclose" type="button">Fechar</button></div></div>
-<script src="core.js?v=24"></script>
-<script src="sprites.js?v=24"></script>
-<script src="engine.js?v=24"></script>
-<script src="draw.js?v=24"></script>
-<script src="arenas.js?v=24"></script>
-<script src="chars.js?v=24"></script>
-<script src="audio.js?v=24"></script>
-<script src="creator.js?v=24"></script>
-<script src="base-personagem.js?v=24"></script>
-<script src="personagem-gambit.js?v=24"></script>
-<script src="personagem-vampira.js?v=24"></script>
-<script src="personagem-batman.js?v=24"></script>
-<script src="personagem-lanterna.js?v=24"></script>
-<script src="personagem-godzilla.js?v=24"></script>
-<script src="personagem-kong.js?v=24"></script>
-<script src="personagem-mulhermaravilha.js?v=24"></script>
-<script src="personagem-deadpool.js?v=24"></script>
-<script src="personagem-exemplo.js?v=24"></script>
-<script src="chefe.js?v=24"></script>
-<script src="eventos.js?v=24"></script>
-<script src="app.js?v=24"></script>
-<script src="torneio.js?v=24"></script>
-<script src="ranking.js?v=24"></script>
+<script src="core.js?v=25"></script>
+<script src="sprites.js?v=25"></script>
+<script src="engine.js?v=25"></script>
+<script src="draw.js?v=25"></script>
+<script src="arenas.js?v=25"></script>
+<script src="chars.js?v=25"></script>
+<script src="audio.js?v=25"></script>
+<script src="creator.js?v=25"></script>
+<script src="base-personagem.js?v=25"></script>
+<script src="personagem-gambit.js?v=25"></script>
+<script src="personagem-vampira.js?v=25"></script>
+<script src="personagem-batman.js?v=25"></script>
+<script src="personagem-lanterna.js?v=25"></script>
+<script src="personagem-godzilla.js?v=25"></script>
+<script src="personagem-kong.js?v=25"></script>
+<script src="personagem-mulhermaravilha.js?v=25"></script>
+<script src="personagem-deadpool.js?v=25"></script>
+<script src="personagem-exemplo.js?v=25"></script>
+<script src="chefe.js?v=25"></script>
+<script src="eventos.js?v=25"></script>
+<script src="app.js?v=25"></script>
+<script src="torneio.js?v=25"></script>
+<script src="ranking.js?v=25"></script>
 </body>
 </html>

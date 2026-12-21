@@ -28,8 +28,8 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {} };
 
   const roster = () => (window.BBApp ? window.BBApp.roster() : []);
-  const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : (window.BBApp ? window.BBApp.nameOf(k) : k);
-  const known = k => k === "thanos_chefe" || roster().some(r => r.k === k);
+  const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : k === "darkseid_chefe" ? "Darkseid Chefe" : (window.BBApp ? window.BBApp.nameOf(k) : k);
+  const known = k => k === "thanos_chefe" || k === "darkseid_chefe" || roster().some(r => r.k === k);
 
   function entry(k) {
     if (!R.chars[k]) R.chars[k] = { name: nameOf(k), w: 0, l: 0, d: 0, titles: 0 };
@@ -81,7 +81,7 @@
 
   function rows() {
     const ids = new Set(roster().map(r => r.k));
-    ids.add("thanos_chefe");
+    ids.add("thanos_chefe"); ids.add("darkseid_chefe");
     for (const k of Object.keys(R.chars)) ids.add(k);  // criado removido continua, com o nome salvo
     const list = [...ids].map(k => {
       const e = R.chars[k] || { name: nameOf(k), w: 0, l: 0, d: 0, titles: 0 };
@@ -158,7 +158,7 @@
         tdName.appendChild(cv);
       }
       const nm = document.createElement("span");
-      nm.textContent = r.name + (r.removed ? " (removido)" : "") + (r.k === "thanos_chefe" ? " · chefe" : "");
+      nm.textContent = r.name + (r.removed ? " (removido)" : "") + (r.k.endsWith("_chefe") ? " · chefe" : "");
       tdName.appendChild(nm);
       tr.appendChild(tdPos); tr.appendChild(tdName);
       for (const v of [r.w, r.l, r.d, lutas(r)]) {
