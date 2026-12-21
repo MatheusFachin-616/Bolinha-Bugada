@@ -91,9 +91,24 @@ function Battle(nameA, nameB, SEED, mult) {
   E.f = 0; E.end_f = null; E.winner = null; E.loser = null; E.eliminated = []; E.winnerGroup = null; E.shake = 0; E.flash_a = 0; E.KILL = null;
   E.impact = null; E.impact_used = false; E.BROKEN = false; E.break_f = null; E.cine = null; E.win_start = [W / 2, H / 2];
   E.next_shot = 2.0 * FPS; E.next_pu = 8.0 * FPS; E.last_bump = 0; E.ULTLOG = []; E.timeout = false;
+  // eventos raros (eventos.js): no maximo 1 por luta; chefe fora dos novos
+  const EVCFG = typeof BB_EVENTOS !== "undefined" ? BB_EVENTOS : { chanceJoia: 0.015, chancePortal: 0.015, chanceThanos: 0.015, elencoPortal: [], portalSegundos: 10, thanosSegundos: 12 };
+  const erng = new Rng(SEED + 424242);
+  E.evento = null; E.eventoBanner = null; E.forma = null; E.portais = [];
+  E.eventoForcado = opts.evento || (typeof BB_EVENTO_FORCADO !== "undefined" ? BB_EVENTO_FORCADO : null);
+  E.eventoAgendado = null;
+  if (E.mode !== "chefe") {
+    if (E.eventoForcado && E.eventoForcado !== "arena")
+      E.eventoAgendado = { tipo: E.eventoForcado === "circulo" || E.eventoForcado === "octogono" ? "joia" : E.eventoForcado, forma: E.eventoForcado === "circulo" || E.eventoForcado === "octogono" ? E.eventoForcado : null, em: 5 * FPS };
+    else if (!E.eventoForcado) {
+      const r_ = erng.random(), cj = EVCFG.chanceJoia, cp = cj + EVCFG.chancePortal, ct = cp + EVCFG.chanceThanos;
+      const tipo = r_ < cj ? "joia" : r_ < cp ? "portal" : r_ < ct ? "thanos" : null;
+      if (tipo) E.eventoAgendado = { tipo, forma: null, em: round(erng.uniform(12, 28) * FPS) };
+    }
+  }
   const IMPACT_LEN = 12, IMPACT_DMG = 15, CINE = 34, SWELL = 24, CELEB = 44;
   Object.assign(E, { SWELL, CELEB, CINE, BW });
-  const CRACK_SPEED = 22, BREAK_SPEED = 23.5, BREAK_CHANCE = 0.025, BREAK_MIN_T = 15 * FPS;
+  const CRACK_SPEED = 22, BREAK_SPEED = 23.5, BREAK_CHANCE = 0.008, BREAK_MIN_T = 15 * FPS;  // calibrado: ~3% das lutas (1 em 30-40), medido em simulacao
   const BOMB_LAND = 12, BOMB_FUSE = 2 * FPS, BOMB_R = 165;
   const team_col = E.team_col = b => b.ch ? b.ch.COLOR : [255, 255, 255];
   const qa = E.qa = a => pmod(round(a / TAU * 24), 24);
@@ -197,7 +212,7 @@ function Battle(nameA, nameB, SEED, mult) {
     let x, y;
     for (let k = 0; k < 50; k++) {
       x = rng.uniform(E.AX0 + 80, E.AX1 - 80); y = rng.uniform(E.AY0 + 80, E.AY1 - 80);
-      if (balls.every(b => hypot(x - b.x, y - b.y) > 220) && pups.every(p => hypot(x - p.x, y - p.y) > 150)) break;
+      if (dentroDaForma(x, y, 60) && balls.every(b => hypot(x - b.x, y - b.y) > 220) && pups.every(p => hypot(x - p.x, y - p.y) > 150)) break;
     }
     const opts = Object.keys(RARITY).filter(k => !(PU_ONCE.has(k) && PU_USED.has(k)) && k !== E.last_pu);
     const kind = rng.choices(opts, opts.map(k => RARITY[k][1]));
@@ -333,7 +348,8 @@ function Battle(nameA, nameB, SEED, mult) {
     E.shake = max(E.shake, 6 * k); ev("crack", x0);
   }
   function break_arena(pt, nrm) {
-    E.BROKEN = true; E.break_f = E.f; const [x0, y0] = pt, [nx, ny] = nrm, tx = -ny, ty = nx;
+    E.BROKEN = true; E.break_f = E.f;
+    if (!E.evento) { E.evento = { tipo: "arena", f: E.f }; E.eventoAgendado = null; } const [x0, y0] = pt, [nx, ny] = nrm, tx = -ny, ty = nx;
     E.hole = pt; E.AX0 = NAX0; E.AY0 = NAY0; E.AX1 = NAX1; E.AY1 = NAY1;
     cracks.length = 0; marks.length = 0;
     for (let i = 0; i < 90; i++) {
@@ -380,6 +396,151 @@ function Battle(nameA, nameB, SEED, mult) {
     x = clamp(x, E.AX0 + r * 0.6, E.AX1 - r * 0.6); y = clamp(y, E.AY0 + r * 0.6, E.AY1 - r * 0.6);
     craters.push(make_impact_crater(x, y, r)); if (craters.length > 14) craters.shift();
   };
+  // ---------- eventos raros ----------
+  function bannerEvento(txt, sub, col) { E.eventoBanner = { txt, sub, col, f0: E.f }; }
+  function formaPontos(tipo) {  // octogono inscrito na arena
+    const cx = (OAX0 + OAX1) / 2, cy = (OAY0 + OAY1) / 2, hw = (OAX1 - OAX0) / 2, hh = (OAY1 - OAY0) / 2;
+    const kx = hw * 0.42, ky = hh * 0.30;
+    return [[cx - kx, OAY0], [cx + kx, OAY0], [OAX1, cy - ky], [OAX1, cy + ky],
+            [cx + kx, OAY1], [cx - kx, OAY1], [OAX0, cy + ky], [OAX0, cy - ky]];
+  }
+  function dentroDaForma(x, y, margem = 0) {
+    const fm = E.forma; if (!fm) return true;
+    if (fm.tipo === "circulo") {
+      const dx = (x - fm.cx) / max(1, fm.rx - margem), dy = (y - fm.cy) / max(1, fm.ry - margem);
+      return dx * dx + dy * dy <= 1;
+    }
+    for (const e_ of fm.arestas) if (e_[0] * (x - fm.cx) + e_[1] * (y - fm.cy) > e_[2] - margem) return false;
+    return true;
+  }
+  E.dentroDaForma = dentroDaForma;
+  function conterNaForma(u, refletir) {  // colisao real com circulo/octogono
+    const fm = E.forma; if (!fm || u.dead) return;
+    if (fm.tipo === "circulo") {
+      const rx = max(40, fm.rx - u.r), ry = max(40, fm.ry - u.r);
+      let dx = (u.x - fm.cx) / rx, dy = (u.y - fm.cy) / ry;
+      const q = dx * dx + dy * dy;
+      if (q > 1) {
+        const k = 1 / Math.sqrt(q); u.x = fm.cx + dx * k * rx; u.y = fm.cy + dy * k * ry;
+        if (refletir) {  // normal da elipse no ponto
+          let nx = (u.x - fm.cx) / (rx * rx), ny = (u.y - fm.cy) / (ry * ry);
+          const nl = hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+          const vn = u.vx * nx + u.vy * ny;
+          if (vn > 0) { u.vx -= 2 * vn * nx; u.vy -= 2 * vn * ny; if (u.main) ev("wall", u.x); }
+        }
+      }
+      return;
+    }
+    for (const [nx, ny, h] of fm.arestas) {
+      const d_ = nx * (u.x - fm.cx) + ny * (u.y - fm.cy), lim = h - u.r;
+      if (d_ > lim) {
+        u.x -= nx * (d_ - lim); u.y -= ny * (d_ - lim);
+        if (refletir) {
+          const vn = u.vx * nx + u.vy * ny;
+          if (vn > 0) { u.vx -= 2 * vn * nx; u.vy -= 2 * vn * ny; if (u.main) ev("wall", u.x); }
+        }
+      }
+    }
+  }
+  function eventoJoia(formaForcada) {
+    const tipo = formaForcada || (erng.random() < 0.5 ? "circulo" : "octogono");
+    const cx = (OAX0 + OAX1) / 2, cy = (OAY0 + OAY1) / 2;
+    if (tipo === "circulo") {
+      const r_ = min(OAX1 - OAX0, OAY1 - OAY0) / 2;
+      E.forma = { tipo, cx, cy, rx: r_, ry: r_ };
+    } else {
+      const pts = formaPontos(tipo), arestas = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [xa, ya] = pts[i], [xb, yb] = pts[(i + 1) % pts.length];
+        let nx = yb - ya, ny = -(xb - xa); const nl = hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        if (nx * ((xa + xb) / 2 - cx) + ny * ((ya + yb) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+        arestas.push([nx, ny, nx * (xa - cx) + ny * (ya - cy)]);
+      }
+      E.forma = { tipo, cx, cy, pts, arestas };
+    }
+    marks.length = 0; cracks.length = 0;
+    for (const u of balls.concat(bots)) conterNaForma(u, false);
+    for (let i = 0; i < 70; i++) { const a = erng.uniform(0, 6.28), rr = erng.uniform(120, 460);
+      parts.push([cx + cos(a) * rr, cy + sin(a) * rr * 1.25, -cos(a) * 5, -sin(a) * 5, erng.randint(16, 30), erng.choice([[255, 90, 90], [255, 215, 110], [120, 230, 255], [200, 140, 255]])]); }
+    rings.push([cx, cy, 60, 34, 20, [255, 215, 110]]); rings.push([cx, cy, 30, 24, 18, [200, 140, 255]]);
+    E.shake = max(E.shake, 16); E.flash_a = max(E.flash_a, 0.35);
+    bannerEvento("JOIA DA REALIDADE!", tipo === "circulo" ? "a arena virou um circulo" : "a arena virou um octogono", [255, 215, 110]);
+    ev("god", cx);
+  }
+  function pontoLivre(r_) {  // ponto dentro da arena/forma, longe dos lutadores
+    for (let k = 0; k < 60; k++) {
+      const x = erng.uniform(E.AX0 + r_ + 30, E.AX1 - r_ - 30), y = erng.uniform(E.AY0 + r_ + 30, E.AY1 - r_ - 30);
+      if (!dentroDaForma(x, y, r_)) continue;
+      if (balls.every(b => b.dead || hypot(x - b.x, y - b.y) > 300)) return [x, y];
+    }
+    return [(E.AX0 + E.AX1) / 2, (E.AY0 + E.AY1) / 2];
+  }
+  function abrirPortal(x, y, col, dur = 1.6 * FPS) {
+    E.portais.push({ x, y, col, born: E.f, until: E.f + dur });
+    burst(x, y, 42, col, 3, 13, 22); rings.push([x, y, 24, 16, 16, col]);
+    ev("pu_teleporte", x);
+  }
+  function eventoPortal() {
+    const pool = EVCFG.elencoPortal.filter(k => CHARS[k] && !names.includes(k));
+    if (!pool.length) return false;
+    const chave = erng.choice(pool), ch = CHARS[chave];
+    // ajuda o lado que esta perdendo (mais vida faltando): vira o jogo sem decidir sozinho
+    const vivos = balls.filter(b => !b.dead && b.hp > 0);
+    if (!vivos.length) return false;
+    const ajudado = vivos.slice().sort((a, b) => (a.hp / a.maxhp) - (b.hp / b.maxhp))[0];
+    const r_ = round(SIZES[ch.SIZE] * 0.85);
+    const [x, y] = pontoLivre(r_);
+    const u = new Unit(ch.NAME, ch.BODY, x, y, r_, 80, ajudado.team, false);
+    u.base_r = r_; u.kind = "portal_ajudante"; u.expire = E.f + EVCFG.portalSegundos * FPS;
+    u.ai = { acc: 0.5, vmax: 13, punch: [5, 16], target_nearest: true, label: ch.NAME + " AJUDA!", glow: ch.COLOR };
+    u.spr = ang => ch.sprite(E, u, ang);
+    launch(u, atan2(ajudado.y - y, ajudado.x - x), 14);
+    bots.push(u);
+    abrirPortal(x, y, ch.COLOR);
+    bannerEvento("PORTAL!", ch.NAME + " entrou p/ ajudar " + ajudado.name, ch.COLOR);
+    return true;
+  }
+  function eventoThanos() {
+    const ch = CHARS.thanos_chefe; if (!ch) return false;
+    const r_ = 105, [x, y] = pontoLivre(r_);
+    // team 90: nao e de nenhum lado, ataca todos e nunca entra na conta do vencedor
+    const u = new Unit("THANOS", ch.BODY, x, y, r_, 300, 90, false);
+    u.base_r = r_; u.kind = "thanos_invasor"; u.expire = E.f + EVCFG.thanosSegundos * FPS;
+    u.ai = { acc: 0.34, vmax: 10.5, punch: [8, 20], alvoPrincipal: true, label: "THANOS INVADIU!", glow: [196, 132, 255] };
+    u.spr = ang => ch.sprite(E, u, ang);
+    launch(u, erng.uniform(0, 6.28), 11);
+    bots.push(u);
+    abrirPortal(x, y, [196, 132, 255], 2 * FPS);
+    E.shake = max(E.shake, 22); E.flash_a = max(E.flash_a, 0.4);
+    bannerEvento("THANOS INVADIU!", "ele ataca todo mundo — e some logo", [196, 132, 255]);
+    ev("summon", x); ev("roar_s", x);
+    return true;
+  }
+  function dispararEvento(tipo, forma) {
+    if (E.evento || E.end_f !== null) return;
+    let ok = true;
+    if (tipo === "joia") eventoJoia(forma);
+    else if (tipo === "portal") ok = eventoPortal();
+    else if (tipo === "thanos") ok = eventoThanos();
+    if (ok) { E.evento = { tipo, f: E.f }; E.eventoAgendado = null; }
+  }
+  function tickEventos(f) {
+    if (E.end_f !== null) return;
+    if (E.eventoForcado === "arena" && !E.evento && f >= 5 * FPS && E.mode !== "chefe") {
+      break_arena([(OAX0 + OAX1) / 2, OAY0], [0, 1]);
+      return;
+    }
+    const ag = E.eventoAgendado;
+    if (ag && !E.evento && f >= ag.em) {
+      const grupos = new Set(balls.filter(b => !b.dead && b.hp > 0).map(b => E.groupOf(b.team)));
+      if (grupos.size >= 2) dispararEvento(ag.tipo, ag.forma);
+      else E.eventoAgendado = null;
+    }
+    // portal de saida quando o ajudante/invasor esta p/ sumir
+    for (const u of bots) if ((u.kind === "portal_ajudante" || u.kind === "thanos_invasor") && u.expire !== null && f === u.expire - FPS)
+      abrirPortal(u.x, u.y, u.kind === "thanos_invasor" ? [196, 132, 255] : [200, 140, 255]);
+    filterIn(E.portais, p_ => f < p_.until);
+  }
   function move(u, friction = true) {
     if (friction) {
       u.vx *= 0.996; u.vy *= 0.996;
@@ -397,12 +558,13 @@ function Battle(nameA, nameB, SEED, mult) {
     if (u.x > E.AX1 - u.r) { imp = [abs(u.vx), [E.AX1, u.y], [-1, 0]]; u.x = E.AX1 - u.r; u.vx = -abs(u.vx); hit = true; }
     if (u.y < E.AY0 + u.r) { imp = [abs(u.vy), [u.x, E.AY0], [0, 1]]; u.y = E.AY0 + u.r; u.vy = abs(u.vy); hit = true; }
     if (u.y > E.AY1 - u.r) { imp = [abs(u.vy), [u.x, E.AY1], [0, -1]]; u.y = E.AY1 - u.r; u.vy = -abs(u.vy); hit = true; }
-    if (imp && u.main && !E.BROKEN && E.end_f === null && E.f > BREAK_MIN_T && imp[0] >= BREAK_SPEED && crng.random() < BREAK_CHANCE) {
+    if (imp && u.main && !E.BROKEN && !E.evento && E.end_f === null && E.f > BREAK_MIN_T && imp[0] >= BREAK_SPEED && crng.random() < BREAK_CHANCE) {
       break_arena(imp[1], imp[2]); const [nx_, ny_] = imp[2]; if (nx_) u.vx = -u.vx; if (ny_) u.vy = -u.vy; hit = false; imp = null;
     }
     if (imp && !E.BROKEN && imp[0] >= CRACK_SPEED && (u.main || u.cracks_wall)) crack(imp[1], imp[2], imp[0]);
     if (hit && imp && u.main && E.end_f === null) hook(u, "on_wall", imp);
     if (hit && u.main) { const sp = hypot(u.vx, u.vy) || 1, ns = min(E.MAX_SPEED * 0.8, sp * 1.12); u.vx *= ns / sp; u.vy *= ns / sp; ev("wall", u.x); }
+    if (E.forma) conterNaForma(u, true);
   }
   for (const b of balls) hook(b, "setup");
 
@@ -496,6 +658,7 @@ function Battle(nameA, nameB, SEED, mult) {
   E.finished = () => (E.end_f !== null && E.f - E.end_f > CELEB + 4.5 * FPS) || E.f > 120 * FPS;
 
   function simBlock(f) {
+    tickEventos(f);
     // carga passiva de ULT por tempo (0.5/s) p/ ninguem ficar sem ULT
     if (E.end_f === null) for (const b of balls) if (!b.dead && b.ult < 100 && !ult_active(b)) b.ult = min(100, b.ult + 0.5 / FPS);
     for (const b of balls) {
@@ -517,7 +680,9 @@ function Battle(nameA, nameB, SEED, mult) {
       if (u.dead) continue;
       const ai = u.ai || {};
       if (u.expire !== null && f >= u.expire) { u.dead = true; burst(u.x, u.y, 26, ai.glow || [200, 200, 210], 4, 14, 20); ev("armor_off", u.x); continue; }
-      let tg = ai.target_nearest ? nearest(u.team, u.x, u.y) : foe_of(u);
+      let tg = ai.alvoPrincipal
+        ? balls.filter(b => !b.dead && b.hp > 0).sort((a, b) => hypot(a.x - u.x, a.y - u.y) - hypot(b.x - u.x, b.y - u.y))[0]
+        : ai.target_nearest ? nearest(u.team, u.x, u.y) : foe_of(u);
       if (!tg || tg === u || tg.dead) continue;
       const dx = tg.x - u.x, dy = tg.y - u.y, dist = hypot(dx, dy) || 1; const acc = ai.acc ?? 0.35, vmax = ai.vmax ?? 10;
       if (ai.orbit) { const sgn = dist > ai.orbit ? 1 : -1, od = ai.orbit_dir || 1; u.vx += (dx / dist * sgn - dy / dist * 0.7 * od) * acc; u.vy += (dy / dist * sgn + dx / dist * 0.7 * od) * acc; }
@@ -538,7 +703,8 @@ function Battle(nameA, nameB, SEED, mult) {
             if (e.main) float_text(e, `-${dk_}`, [200, 200, 210]); ev("botdie", u.x);
           } else if (ai.punch && u.hitcd === 0 && e.main) {
             const [dmg, kb] = ai.punch; const dd = hypot(e.x - u.x, e.y - u.y) || 1, nx = (e.x - u.x) / dd, ny = (e.y - u.y) / dd;
-            E._actor = balls[u.team]; damage(e, dmg, (u.x + e.x) / 2, (u.y + e.y) / 2, [255, 220, 140], ["path", hist(u), [255, 220, 140]]); float_text(e, `-${dmg}`, [255, 220, 140]);
+            E._actor = balls[u.team]; const ddP = damage(e, dmg, (u.x + e.x) / 2, (u.y + e.y) / 2, [255, 220, 140], ["path", hist(u), [255, 220, 140]]); float_text(e, `-${dmg}`, [255, 220, 140]);
+            if (u.kind === "portal_ajudante" || u.kind === "thanos_invasor") E.eventoDano = (E.eventoDano || 0) + ddP;
             if (!e.frozen) { e.vx += nx * kb; e.vy += ny * kb; }
             u.vx -= nx * 10; u.vy -= ny * 10; u.hitcd = 25; u.cool = 0; u.dash = 0;
             rings.push([(u.x + e.x) / 2, (u.y + e.y) / 2, 20, 12, 14, [255, 230, 160]]); E.shake = max(E.shake, 8); ev("punch", u.x);
@@ -639,7 +805,7 @@ function Battle(nameA, nameB, SEED, mult) {
         if (K && K.hit) { const prev_ = E._actor; E._actor = balls[s.team]; K.hit(E, s, hit_u, dd_); E._actor = prev_; }
         shots.splice(shots.indexOf(s), 1); continue;
       }
-      if (!(E.AX0 < s.x && s.x < E.AX1 && E.AY0 < s.y && s.y < E.AY1)) { burst(s.x, s.y, 4, [150, 150, 170], 3, 4, 10); shots.splice(shots.indexOf(s), 1); wall_mark(s.x, s.y, s.col, s.r, s.tipo || "tiro"); }
+      if (!(E.AX0 < s.x && s.x < E.AX1 && E.AY0 < s.y && s.y < E.AY1) || (E.forma && !dentroDaForma(s.x, s.y))) { burst(s.x, s.y, 4, [150, 150, 170], 3, 4, 10); shots.splice(shots.indexOf(s), 1); if (!E.forma) wall_mark(s.x, s.y, s.col, s.r, s.tipo || "tiro"); }
     }
     for (const m of missiles.slice()) {
       const tgt = foe_of({ team: m.team, x: m.x, y: m.y });
@@ -654,10 +820,11 @@ function Battle(nameA, nameB, SEED, mult) {
         const dd_ = damage(tgt, 18, m.x, m.y, [255, 160, 60], ["path", m.path.concat([[f, m.x, m.y]]), [255, 160, 60]]); tgt.flash = 8; float_text(tgt, `-${round(dd_)}`, [255, 120, 40]);
         burst(m.x, m.y, 40, [255, 160, 60], 4, 16, 24); ev("explode", m.x); rm(); continue;
       }
-      const out = !(E.AX0 < m.x && m.x < E.AX1 && E.AY0 < m.y && m.y < E.AY1);
+      const out = !(E.AX0 < m.x && m.x < E.AX1 && E.AY0 < m.y && m.y < E.AY1) || (E.forma && !dentroDaForma(m.x, m.y));
       if (m.life <= 0 || out) { burst(m.x, m.y, 20, [255, 160, 60], 3, 10, 16); ev("block", m.x); rm(); if (out) wall_mark(m.x, m.y, [255, 150, 50], 22, "explosao"); }
     }
     filterIn(bots, u => !u.dead);
+    if (E.forma) for (const u of balls.concat(bots)) if (!u.dead) conterNaForma(u, false);
   }
   E.ULT_NAME = CH.map(c => c.ULT_NAME);
   E.dims = { OAX0, OAY0, OAX1, OAY1, NAX0, NAY0, NAX1, NAY1, BW, WALL_HALF, PU_R, BOMB_LAND, BOMB_FUSE, BOMB_R };

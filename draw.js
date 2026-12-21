@@ -477,6 +477,82 @@ function draw_bolt(ctx, x, y, a) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(a); const d = new Dr(ctx); d.rrect([-32, -11, 32, 11], 11, [120, 225, 255], [255, 255, 255], 3); d.rrect([-20, -5, 24, 5], 5, [235, 252, 255]); ctx.restore();
 }
 
+// ---------- eventos raros: forma da arena, portal e banner ----------
+function formaPath(ctx, fm) {
+  ctx.beginPath();
+  if (fm.tipo === "circulo") ctx.ellipse(fm.cx, fm.cy, fm.rx, fm.ry, 0, 0, TAU);
+  else { fm.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
+}
+function draw_forma(E, ctx, dr) {
+  const fm = E.forma; if (!fm) return;
+  const { TH_BORDER, TH_GRID, TH_FLOOR } = E.TH, f = E.f;
+  // fora da forma escurece; dentro continua o chao com grade
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-W, -H, 3 * W, 3 * H); formaPath(ctx, fm);
+  ctx.fillStyle = "rgba(4,4,10,0.72)"; ctx.fill("evenodd");
+  formaPath(ctx, fm); ctx.clip();
+  ctx.fillStyle = css(TH_FLOOR); ctx.fillRect(0, 0, W, H);
+  for (let gx = E.arena.x0; gx <= E.arena.x1; gx += 60) dr.line([[gx, E.arena.y0], [gx, E.arena.y1]], TH_GRID, 2);
+  for (let gy = E.arena.y0; gy <= E.arena.y1; gy += 60) dr.line([[E.arena.x0, gy], [E.arena.x1, gy]], TH_GRID, 2);
+  ctx.restore();
+  // parede no formato novo, com brilho de joia pulsando
+  const pulso = 0.5 + 0.5 * sin(f * 0.12);
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  glow(ctx, x => { formaPath(x, fm); x.lineWidth = 22; x.stroke(); }, 18, [...cmul(TH_BORDER, 0.9), 255]);
+  ctx.restore();
+  formaPath(ctx, fm); ctx.lineWidth = 30; ctx.strokeStyle = css(cmul(TH_BORDER, 0.55)); ctx.stroke();
+  formaPath(ctx, fm); ctx.lineWidth = 20; ctx.strokeStyle = css(TH_BORDER); ctx.stroke();
+  formaPath(ctx, fm); ctx.lineWidth = 4; ctx.strokeStyle = css(cadd(TH_BORDER, 70 + 60 * pulso)); ctx.stroke();
+  // joias cravadas na parede
+  const JOIAS = [[255, 60, 60], [255, 150, 40], [255, 225, 70], [60, 225, 120], [80, 175, 255], [195, 110, 255]];
+  for (let j = 0; j < 6; j++) {
+    const a = j * TAU / 6 + f * 0.004;
+    let jx, jy;
+    if (fm.tipo === "circulo") { jx = fm.cx + cos(a) * fm.rx; jy = fm.cy + sin(a) * fm.ry; }
+    else { const [px, py] = fm.pts[j % fm.pts.length]; jx = px; jy = py; }
+    const rr = 13 + 3 * sin(f * 0.15 + j);
+    dr.polygon([[jx, jy - rr], [jx + rr * 0.75, jy], [jx, jy + rr], [jx - rr * 0.75, jy]], JOIAS[j], [255, 255, 255], 3);
+  }
+}
+function draw_portais(E, ctx, dr) {
+  const f = E.f;
+  for (const p_ of E.portais || []) {
+    const idade = f - p_.born, resta = p_.until - f;
+    const k = clamp(min(idade / 8, resta / 8), 0, 1);
+    const rx = 95 * k, ry = 150 * k;
+    ctx.save(); ctx.translate(p_.x, p_.y);
+    ctx.globalAlpha = 0.35 * k; dr.ellipse([-rx, -ry, rx, ry], p_.col); ctx.globalAlpha = 1;
+    for (let j = 0; j < 3; j++) {
+      const rr = 1 - j * 0.24, rot = f * (0.14 + j * 0.05) * (j % 2 ? -1 : 1);
+      ctx.save(); ctx.rotate(rot * 0.25);
+      dr.arc([-rx * rr, -ry * rr, rx * rr, ry * rr], deg(rot) % 360, deg(rot) % 360 + 250,
+        j === 1 ? [255, 255, 255] : p_.col, 9 - j * 2);
+      ctx.restore();
+    }
+    for (let j = 0; j < 8; j++) {
+      const a = f * 0.22 + j * TAU / 8;
+      dr.ellipse([cos(a) * rx - 6, sin(a) * ry - 6, cos(a) * rx + 6, sin(a) * ry + 6], [255, 255, 255]);
+    }
+    ctx.restore();
+  }
+}
+function draw_banner_evento(E, ctx, dr) {
+  const b = E.eventoBanner; if (!b) return;
+  const bp = E.f - b.f0, DUR = 2.2 * FPS;
+  if (bp >= DUR) return;
+  const fade = clamp(min(bp / 4, (DUR - bp) / 10), 0, 1);
+  const cy = (E.arena.y0 + E.arena.y1) / 2 - 200, hh = 74 * fade;
+  ctx.globalAlpha = 0.78; dr.rect([-W, cy - hh, 2 * W, cy + hh], [14, 10, 24]);
+  dr.line([[-W, cy - hh], [2 * W, cy - hh]], b.col, 5); dr.line([[-W, cy + hh], [2 * W, cy + hh]], b.col, 5);
+  ctx.globalAlpha = 1;
+  if (hh > 40) {
+    const s_ = bp < 7 ? 1 + 1.4 * (1 - bp / 7) ** 2 : 1 + 0.05 * Math.exp(-(bp - 7) / 6) * cos((bp - 7) * 0.9);
+    let fz = 72 * s_; while (dr.textlength(b.txt, fz) > 980) fz -= 4;
+    dr.text(W / 2, cy - 26, b.txt, fz, b.col, "mm", 7);
+    dr.text(W / 2, cy + 38, b.sub, 38, [255, 255, 255], "mm", 5);
+  }
+}
+
 // ---------- quadro completo ----------
 function drawFrame(E, ctx, view) {
   // view: {scale, bg, bgBroken, zoom, zc, trace} (trace = desenho da trajetoria na camera lenta)
@@ -496,6 +572,7 @@ function drawFrame(E, ctx, view) {
     const bt_ = (f - E.break_f) / 10;
     ctx.drawImage(view.bg, 0, 0, W, H); ctx.globalAlpha = clamp(bt_, 0, 1); ctx.drawImage(view.bgBroken, 0, 0, W, H); ctx.globalAlpha = 1;
   } else ctx.drawImage(view.bg, 0, 0, W, H);
+  draw_forma(E, ctx, dr);
   draw_hud(E, ctx, dr);
   draw_scorches(E, ctx, dr); draw_craters(E, ctx);
   if (E.marks.length || E.cracks.length) {
@@ -537,6 +614,7 @@ function drawFrame(E, ctx, view) {
     draw_missile(ctx, m);
   }
   for (const b_ of E.balls) E.hook(b_, "draw_under", ctx, dr);
+  draw_portais(E, ctx, dr);
   for (const u of E.bots) {
     const tg = E.foe_of(u), ang = atan2(tg.y - u.y, tg.x - u.x);
     paste_c(ctx, u.spr(ang), u.x, u.y);
@@ -677,6 +755,7 @@ function drawFrame(E, ctx, view) {
     }
   }
   if (E.impact !== null && f >= E.impact.start) impactFx(E, ctx, dr, view);
+  draw_banner_evento(E, ctx, dr);
   if (E.BROKEN && f - E.break_f < (1.8 * FPS | 0)) {
     const bp = f - E.break_f, fade = clamp(min(bp / 3, ((1.8 * FPS | 0) - bp) / 8), 0, 1), cy = (dims.OAY0 + dims.OAY1) / 2 - 200, hh = (56 * fade) | 0;
     ctx.globalAlpha = 0.75; dr.rect([-W, cy - hh, 2 * W, cy + hh], [20, 16, 10]); dr.line([[-W, cy - hh], [2 * W, cy - hh]], [255, 205, 60], 5); dr.line([[-W, cy + hh], [2 * W, cy + hh]], [255, 205, 60], 5); ctx.globalAlpha = 1;
