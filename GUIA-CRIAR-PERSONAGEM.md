@@ -107,7 +107,7 @@ tabela. Sem parâmetro, vale o padrão equilibrado da escala do elenco
 | `anel` | aura com anel gigante transparente em volta pulsando dano em área; não atira e é imune a empurrão (pensado para ULT) | `dano` por pulso (8), `duracao` (6s), `intervalo` (1s), `raio` (310), `empurrao`, `cor` |
 | `raio_continuo` | raio mirado que gira devagar atrás do inimigo (pensado para ULT) | `danoPorSegundo` (10), `duracao` (3s), `empurrao` por tique, `cor` |
 | `armadilha_explosiva` | voa em arco, explode em área e deixa uma casca no chão que atordoa quem passar | `dano` (14), `raio` (175), `voo` (0,55s), `cascaDuracao` (6s), `atordoa` (0,8s) |
-| `laco` | laço dourado perseguidor: acerta, prende e **puxa o inimigo pra perto** de quem lançou | `dano` (8), `puxar` (26), `curva`, `velocidade` |
+| `laco` | laço dourado perseguidor: acerta, prende e **puxa o inimigo pra perto** de quem lançou; com `arremessar`, o laço **se enrola no inimigo**, segura um instante e **arremessa pra longe** (dano extra se bater na parede) | `dano` (8), `puxar` (26), `curva`, `velocidade`; ou `enrolar` (0,55s), `arremessar` (velocidade do arremesso), `danoParede` (6) |
 | `machadadas` | golpes em arco em sequência; absorve projétil de energia (e raio contínuo) e a próxima machadada sai com dano dobrado (pensado para ULT) | `dano` (12), `quantidade` (3), `intervalo` (0,75s), `raio` (310), `ultimoAtordoa` (1s) |
 
 Modificadores que combinam com qualquer golpe de dano:

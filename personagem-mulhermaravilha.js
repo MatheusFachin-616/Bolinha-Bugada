@@ -1,7 +1,7 @@
 // ===== MULHER-MARAVILHA (media) — criada usando SO a base (base-personagem.js) =====
 // Pedido de 21/12/2026. Design simples e fiel: cabelo escuro ondulado dos
 // lados, tiara dourada com estrela vermelha, olho amendoado azul, batom.
-// Golpes: Espada de Themyscira | Laco da Verdade (prende e puxa) |
+// Golpes: Espada de Themyscira | Laco da Verdade (enrola e arremessa) |
 // Passiva Amazona (resistencia + braceletes) | ULT Furia de Themyscira.
 "use strict";
 registrarPersonagem({
@@ -20,10 +20,12 @@ registrarPersonagem({
   normal: {
     tipo: "soco", nome: "Espada de Themyscira", dano: 15, velocidade: 34, empurrao: 16,
   },
-  // laco dourado perseguidor: acerta, prende e puxa o inimigo pra perto
+  // laco dourado perseguidor: enrola no inimigo, segura um instante e
+  // arremessa pra longe (dano extra se ele bater na parede)
   especial: {
-    tipo: "laco", nome: "Laço da Verdade", dano: 11.5, cooldown: 6,
-    velocidade: 31, raio: 21, curva: 0.055, puxar: 27,
+    tipo: "laco", nome: "Laço da Verdade", dano: 9.5, cooldown: 6,
+    velocidade: 31, raio: 21, curva: 0.055,
+    enrolar: 0.55, arremessar: 38, danoParede: 5,
   },
   // onda de braceletes: explosao dourada ao redor empurrando todo mundo
   ult: {

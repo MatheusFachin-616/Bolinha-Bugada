@@ -76,7 +76,7 @@
       ? "Mapa maior, times de 2 (lutadores 1+2 contra 3+4): vence o time que sobrar de pé. Espelho liberado."
       : "Mapa maior, cada um por si: o último de pé vence. Espelho liberado.";
     $("balnote").textContent = S.mode === "infinito"
-      ? "Modo infinito (rei da arena): começa com os dois escolhidos; quem vence fica com a vida e a ULT que tinha (mínimo de 25 de vida) e entra um desafiante sorteado, sem parar, até você apertar ⏹ Parar. Não conta no ranking, pra maratona não distorcer."
+      ? "Modo infinito (rei da arena): começa com os dois escolhidos; quem vence fica com a vida e a ULT que tinha (mínimo de 25 de vida) e o desafiante sorteado entra direto na batalha, sem pausa, sem slow motion/zoom e sem eventos, até você apertar ⏹ Parar. Não conta no ranking, pra maratona não distorcer."
       : S.mode === "1x1"
       ? "Igual ao batalha.py: testa 16 lutas e dá mais dano a quem perde demais, até ficar entre 40% e 60%."
       : S.mode === "chefe"
@@ -101,7 +101,10 @@
     }
     if (!["aleatorio", "garantido", "arena", "joia", "portal", "thanos"].includes(S.evento)) S.evento = "aleatorio";
     $("evento-sel").value = S.evento;
-    $("eventonote").textContent = S.mode === "chefe"
+    $("evento-sel").disabled = S.mode === "infinito";
+    $("eventonote").textContent = S.mode === "infinito"
+      ? "No modo infinito os eventos não entram (fluxo contínuo, sem pausa); a opção vale nos outros modos e no torneio."
+      : S.mode === "chefe"
       ? "No modo chefe os eventos não entram (o chefe já é o evento); a opção vale nos outros modos e no torneio."
       : S.evento === "aleatorio"
       ? "Evento raro: no máximo 1 por luta e só de vez em quando, como sempre foi."
@@ -202,27 +205,31 @@
   function start(names, seed, mode, opts) {
     stopRecording();
     mode = mode || (names.length > 2 ? "ffa" : "1x1");
-    cancelAnimationFrame(raf); $("end").classList.remove("on"); $("load").classList.add("on");
+    const direto = !!(opts && opts.direto);  // infinito: desafiante entra direto, sem intro nem tela de espera
+    cancelAnimationFrame(raf); $("end").classList.remove("on"); if (!direto) $("load").classList.add("on");
     const tour = !!(opts && opts.onDone);
     $("again").hidden = tour; $("next").hidden = tour; $("back2").hidden = tour; $("tourback").hidden = true;
     if (tour) $("tourback").textContent = opts.backLabel || "Voltar à chave";
     $("setup").style.display = "none"; $("arena").classList.add("on");
     Audio_.on = S.sound; if (S.sound) { Audio_.init(); Audio_.ctx && Audio_.ctx.resume && Audio_.ctx.resume().catch(() => {}); }
     $("mute").setAttribute("aria-pressed", String(Audio_.on)); $("mute").textContent = Audio_.on ? "Som" : "Mudo";
-    setTimeout(() => {
+    const begin = () => {
       const mult = names.length === 2 && S.balance ? balanceFor(names[0], names[1]) : names.map(() => 1);
-      const evento = S.evento && S.evento !== "aleatorio" ? S.evento : undefined;
+      const evento = mode === "infinito" ? "nenhum"  // infinito: sem eventos raros, mesmo com o seletor em Garantido
+        : S.evento && S.evento !== "aleatorio" ? S.evento : undefined;
       const carry = opts && opts.carry;
-      const pre = simOnce(names, seed, mult, mode, evento, carry);
+      // infinito nao tem slow motion/zoom, entao nem precisa pre-simular a luta p/ achar o golpe final
+      const pre = mode === "infinito" ? null : simOnce(names, seed, mult, mode, evento, carry);
       const E = names.length > 2 ? Battle(names, seed, { mode, mult, arena: S.arena, evento }) : Battle(names[0], names[1], seed, mult, { arena: S.arena, evento, carry });
       const scale = sizeCanvas(0, S.record && mode !== "infinito" ? (QMAX >= 720 ? 1080 : 720) : 0); perf.n = 0; perf.sum = 0; perf.cool = 30;
       const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null, bgForma: null };
       warm(E);
-      P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false, onDone: (opts && opts.onDone) || null, result: null };
+      P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre ? pre.end_f : null, phase: direto ? "fight" : "intro", t: 0, sub: 0, evi: 0, done: false, onDone: (opts && opts.onDone) || null, result: null };
       $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
       lastT = performance.now(); acc = 0; raf = requestAnimationFrame(loop);
       if (S.record && mode !== "infinito") startRecording();
-    }, 30);
+    };
+    if (direto) begin(); else setTimeout(begin, 30);
   }
   const SLOW_N = 20, SLOW_K = 3, ZOOM_MAX = 1.6;
   function playEvents(E) {
@@ -239,7 +246,7 @@
       if (show) drawIntro(E, ctx, P.view, P.t); if (++P.t >= INTRO) P.phase = "fight"; return;
     }
     if (P.done) return;
-    const KF = P.KF, slow = KF !== null && E.f >= KF - SLOW_N && E.f < KF;
+    const KF = P.KF, slow = P.mode !== "infinito" && KF !== null && E.f >= KF - SLOW_N && E.f < KF;
     if (slow) {
       if (P.sub === 0) { if (E.f === KF - SLOW_N) Audio_.play("slowmo"); P.prev = snapshot(E); E.step(); playEvents(E); }
       const al = (P.sub + 1) / SLOW_K, j = (E.f - (KF - SLOW_N)) * SLOW_K + P.sub, i_ = min(SLOW_N - 1, j / SLOW_K);
@@ -254,10 +261,12 @@
     }
     E.step(); playEvents(E);
     let z = 1, zc = null;
-    if (E.end_f !== null) { const ph = E.f - E.end_f, zt = ph < E.SWELL ? 1 : max(0, 1 - (ph - E.SWELL) / 16); z = 1 + (ZOOM_MAX - 1) * (zt * zt * (3 - 2 * zt)); zc = E.zoom_c; }
+    if (P.mode !== "infinito" && E.end_f !== null) { const ph = E.f - E.end_f, zt = ph < E.SWELL ? 1 : max(0, 1 - (ph - E.SWELL) / 16); z = 1 + (ZOOM_MAX - 1) * (zt * zt * (3 - 2 * zt)); zc = E.zoom_c; }
     if (show) draw(E, { zoom: z, zc, trace: null });
     E.f++;
-    if (E.finished()) finish();
+    // infinito: logo depois da explosao do perdedor o desafiante ja entra (sem cartao de vencedor)
+    if (P.mode === "infinito" && E.end_f !== null && E.f - E.end_f > E.SWELL) finish();
+    else if (E.finished()) finish();
   }
   function killTrace(j) {
     const K = P.pre.KILL; if (!K) return null;
@@ -276,15 +285,13 @@
         INF.streak = wkey === INF.campeao ? INF.streak + 1 : 1;
         INF.campeao = wkey;
         INF.recorde = max(INF.recorde, INF.streak);
-        INF.carry = { hp: max(25, round(w.hp)), ult: w.ult };
-      } else INF.carry = { hp: max(25, round(E.balls[0].hp)), ult: E.balls[0].ult };
+        INF.carry = { hp: max(25, round(w.hp)), ult: w.ult, x: w.x, y: w.y, vx: w.vx, vy: w.vy };
+      } else INF.carry = { hp: max(25, round(E.balls[0].hp)), ult: E.balls[0].ult, x: E.balls[0].x, y: E.balls[0].y, vx: E.balls[0].vx, vy: E.balls[0].vy };
       infPlacar();
-      INF.timer = setTimeout(() => {
-        if (!INF.ativo || INF.parado) return;
-        const pool = order().filter(k => k !== INF.campeao);
-        const desafiante = pool[Math.floor(Math.random() * pool.length)];
-        start([INF.campeao, desafiante], P.seed + 1, "infinito", { carry: INF.carry });
-      }, 1800);
+      // troca direta: o desafiante entra na hora, sem pausa nem cartao de vencedor
+      const pool = order().filter(k => k !== INF.campeao);
+      const desafiante = pool[Math.floor(Math.random() * pool.length)];
+      start([INF.campeao, desafiante], P.seed + 1, "infinito", { carry: INF.carry, direto: true });
       return;
     }
     let msg;
@@ -437,7 +444,8 @@
     recInfo() { return { supported: recSupported(), mime: recMime(), recording: !!REC.mr, state: REC.mr ? REC.mr.state : null, lastErr: REC.lastErr || null, file: REC.file ? { name: REC.file.name, size: REC.file.size, type: REC.file.type } : null, canvas: [cv.width, cv.height] }; },
     fightTournament(a, b, seed, backLabel, onDone) { start([a, b], seed, "1x1", { backLabel, onDone }); },
     arenaInfo() { return { escolha: S.arena, atual: P ? P.E.arenaTema : null, temas: typeof BB_ARENAS !== "undefined" ? BB_ARENAS.lista : [] }; },
-    eventoInfo() { return { escolha: S.evento, forcado: P ? P.E.eventoForcado : null, agendado: P ? P.E.eventoAgendado : null, evento: P ? P.E.evento : null }; },
+    eventoInfo() { return { escolha: S.evento, forcado: P ? P.E.eventoForcado : null, agendado: P ? P.E.eventoAgendado : null, evento: P ? P.E.evento : null, semEventos: P ? !!P.E.semEventos : null }; },
+    infInfo() { return { ativo: INF.ativo, total: INF.total, streak: INF.streak, recorde: INF.recorde, campeao: INF.campeao, mode: P ? P.mode : null, phase: P ? P.phase : null, names: P ? P.names.slice() : null, f: P ? P.E.f : null, end_f: P ? P.E.end_f : null, KF: P ? P.KF : null, hp: P ? P.E.balls.map(b => Math.round(b.hp)) : null }; },
   };
   if (typeof BBCreator !== "undefined") {
     const prev = BBCreator.onChange;

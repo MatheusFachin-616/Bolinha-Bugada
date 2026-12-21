@@ -77,9 +77,17 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     const u = new Unit(CH[i].NAME, CH[i].BODY, SPAWN[i][0], SPAWN[i][1], round(SIZES[CH[i].SIZE] * ESCALA4), MAXHP, i, true);
     u.ch = CH[i]; u.slot = i; return u;
   });
-  if (opts.carry && N === 2) {  // modo infinito: o campeao (lado esquerdo) mantem vida/ULT
+  if (opts.carry && N === 2) {  // modo infinito: o campeao mantem vida/ULT e fica onde estava (fluxo continuo)
     balls[0].hp = balls[0].shown = balls[0].trail = clamp(opts.carry.hp, 1, MAXHP);
     balls[0].ult = clamp(opts.carry.ult || 0, 0, 100);
+    if (opts.carry.x !== undefined) {
+      balls[0].x = clamp(opts.carry.x, E.AX0 + balls[0].r, E.AX1 - balls[0].r);
+      balls[0].y = clamp(opts.carry.y, E.AY0 + balls[0].r, E.AY1 - balls[0].r);
+      // desafiante entra direto, no spawn mais longe do campeao
+      const spawns = [[300, 900], [780, 1300]];
+      const longe = spawns.reduce((a, s) => hypot(s[0] - balls[0].x, s[1] - balls[0].y) > hypot(a[0] - balls[0].x, a[1] - balls[0].y) ? s : a);
+      balls[1].x = longe[0]; balls[1].y = longe[1];
+    }
   }
   if (CHEFE) {  // chefe gigante turbinado: vida e raio escalados (ficha em chefe.js)
     const boss = balls[3];
@@ -89,6 +97,11 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
   }
   const im = balls[0], doom = balls[1];
   for (const b of balls) launch(b, rng.uniform(0, 6.28), E.BASE_SPEED);
+  if (opts.carry && N === 2 && opts.carry.vx !== undefined) {  // campeao segue com o embalo que tinha
+    balls[0].vx = opts.carry.vx; balls[0].vy = opts.carry.vy;
+    const sp = hypot(balls[0].vx, balls[0].vy);
+    if (sp < 6) launch(balls[0], atan2(balls[1].y - balls[0].y, balls[1].x - balls[0].x), E.BASE_SPEED);
+  }
   const bots = E.bots = [];
   const shots = E.shots = [], missiles = E.missiles = [], parts = E.parts = [], texts = E.texts = [], walls = E.walls = [], pups = E.pups = [], events = E.events = [];
   const bombs = E.bombs = [], clones = E.clones = [], slashes = E.slashes = [];
@@ -114,8 +127,10 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
   const erng = new Rng(SEED + 424242);
   E.evento = null; E.eventoBanner = null; E.forma = null; E.portais = [];
   E.eventoForcado = opts.evento || (typeof BB_EVENTO_FORCADO !== "undefined" ? BB_EVENTO_FORCADO : null);
+  E.semEventos = !!(opts.semEventos || E.eventoForcado === "nenhum");  // modo infinito: sem eventos raros
+  if (E.semEventos) E.eventoForcado = null;
   E.eventoAgendado = null;
-  if (E.mode !== "chefe") {
+  if (E.mode !== "chefe" && !E.semEventos) {
     if (E.eventoForcado === "garantido")  // opcao da interface: sorteia um dos quatro
       E.eventoForcado = erng.choice(["arena", "joia", "portal", "thanos"]);
     if (E.eventoForcado && E.eventoForcado !== "arena")
@@ -610,7 +625,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     return true;
   }
   function dispararEvento(tipo, forma) {
-    if (E.evento || E.end_f !== null) return;
+    if (E.semEventos || E.evento || E.end_f !== null) return;
     let ok = true;
     if (tipo === "joia") eventoJoia(forma);
     else if (tipo === "portal") ok = eventoPortal();
@@ -618,7 +633,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     if (ok) { E.evento = { tipo, f: E.f }; E.eventoAgendado = null; }
   }
   function tickEventos(f) {
-    if (E.end_f !== null) return;
+    if (E.semEventos || E.end_f !== null) return;
     if (E.eventoForcado === "arena" && !E.evento && f >= 5 * FPS && E.mode !== "chefe") {
       break_arena([(OAX0 + OAX1) / 2, OAY0], [0, 1]);
       return;
@@ -652,7 +667,7 @@ function Battle(nameA, nameB, SEED, mult, optsIn) {
     if (u.x > E.AX1 - u.r) { imp = [abs(u.vx), [E.AX1, u.y], [-1, 0]]; u.x = E.AX1 - u.r; u.vx = -abs(u.vx); hit = true; }
     if (u.y < E.AY0 + u.r) { imp = [abs(u.vy), [u.x, E.AY0], [0, 1]]; u.y = E.AY0 + u.r; u.vy = abs(u.vy); hit = true; }
     if (u.y > E.AY1 - u.r) { imp = [abs(u.vy), [u.x, E.AY1], [0, -1]]; u.y = E.AY1 - u.r; u.vy = -abs(u.vy); hit = true; }
-    if (imp && u.main && !E.BROKEN && !E.evento && E.end_f === null && E.f > BREAK_MIN_T && imp[0] >= BREAK_SPEED && crng.random() < BREAK_CHANCE) {
+    if (imp && u.main && !E.semEventos && !E.BROKEN && !E.evento && E.end_f === null && E.f > BREAK_MIN_T && imp[0] >= BREAK_SPEED && crng.random() < BREAK_CHANCE) {
       break_arena(imp[1], imp[2]); const [nx_, ny_] = imp[2]; if (nx_) u.vx = -u.vx; if (ny_) u.vy = -u.vy; hit = false; imp = null;
     }
     if (imp && !E.BROKEN && imp[0] >= CRACK_SPEED && (u.main || u.cracks_wall)) crack(imp[1], imp[2], imp[0]);

@@ -409,7 +409,18 @@ function criarPersonagem(cfg) {
     if (golpe.roubo) E.heal(me, dd * golpe.roubo);
     if (corpo) { const stc = estado(me); if (stc && stc.stats) stc.stats.corpo++; for (const p of passivas) if (p.tipo === "dreno_contato") E.heal(me, p.valor ?? 1); }
     if (golpe.lentidao && alvo.main) alvo.slow = max(alvo.slow, golpe.lentidao * E.FPS);
-    if (golpe.puxar && alvo.main && !alvo.frozen) {
+    if (golpe.arremessar && alvo.main && !alvo.frozen && E.end_f === null) {
+      // laco que enrola e arremessa: segura o alvo um instante e joga pra longe
+      const stl = estado(me);
+      if (stl && !stl.entidades.some(e => e.tipo === "laco_enrolado" && e.alvo === alvo)) {
+        alvo.held = true; alvo.vx = alvo.vy = 0;
+        stl.entidades.push({ tipo: "laco_enrolado", golpe, alvo, t: 0, rot: 0,
+          dur: round((golpe.enrolar ?? 0.55) * E.FPS), fase: "enrolando" });
+        stl.stats.lacoAcertos = (stl.stats.lacoAcertos || 0) + 1;
+        E.rings.push([alvo.x, alvo.y, alvo.r + 14, 4, 12, [255, 215, 90]]);
+        E.ev("web_hit", alvo.x);
+      }
+    } else if (golpe.puxar && alvo.main && !alvo.frozen) {
       // laco: prende e puxa o alvo pra perto de quem lancou
       const dx = me.x - alvo.x, dy = me.y - alvo.y, dd = hypot(dx, dy) || 1;
       alvo.vx = dx / dd * golpe.puxar; alvo.vy = dy / dd * golpe.puxar;
@@ -677,6 +688,38 @@ function criarPersonagem(cfg) {
           tirar(); atordoar(E, me, u, g.atordoa ?? 0.8); st.stats.cascaAcertos++;
           E.burst(u.x, u.y, 24, [255, 225, 110], 3, 11, 16); E.ev("web_hit", u.x);
         }
+      } else if (e.tipo === "laco_enrolado") {
+        const alvo = e.alvo;
+        if (!alvo || alvo.dead || me.dead || E.end_f !== null) {
+          if (alvo) alvo.held = false;
+          tirar(); continue;
+        }
+        e.t++; e.rot += 0.55;
+        if (e.fase === "enrolando") {
+          alvo.held = true; alvo.vx = alvo.vy = 0;
+          if (e.t % 3 === 0) E.parts.push([alvo.x + cos(e.rot) * alvo.r, alvo.y + sin(e.rot) * alvo.r * 0.7,
+            0, -2, 10, [255, 225, 130]]);
+          if (e.t >= e.dur) {  // arremessa pra longe de quem lancou
+            e.fase = "arremessado"; e.t = 0; alvo.held = false;
+            const ang = atan2(alvo.y - me.y, alvo.x - me.x), vel = g.arremessar ?? 36;
+            alvo.vx = cos(ang) * vel; alvo.vy = sin(ang) * vel - (g.subida ?? 6);
+            alvo.slow = max(alvo.slow, 0.4 * E.FPS);
+            E.burst(alvo.x, alvo.y, 26, [255, 215, 90], 4, 13, 16);
+            E.float_text(me, g.textoArremesso || "ARREMESSO!", [255, 215, 90]);
+            E.shake = max(E.shake, 12); E.ev("punch", alvo.x);
+            st.stats.lacoArremessos = (st.stats.lacoArremessos || 0) + 1;
+          }
+        } else {  // voando: se bater na parede, dano de impacto
+          const bateu = alvo.x <= E.AX0 + alvo.r + 2 || alvo.x >= E.AX1 - alvo.r - 2 ||
+            alvo.y <= E.AY0 + alvo.r + 2 || alvo.y >= E.AY1 - alvo.r - 2;
+          if (e.t > 4 && bateu && hypot(alvo.vx, alvo.vy) > 14) {
+            causar(E, me, alvo, g.danoParede ?? 6, g, null, false, false);
+            E.burst(alvo.x, alvo.y, 30, [255, 215, 90], 4, 14, 18);
+            E.shake = max(E.shake, 14); E.ev("slam_hit", alvo.x);
+            st.stats.lacoParede = (st.stats.lacoParede || 0) + 1;
+            tirar();
+          } else if (e.t > round(1.4 * E.FPS)) tirar();
+        }
       }
     }
     // veneno aplicado (irradiado etc.)
@@ -763,6 +806,28 @@ function criarPersonagem(cfg) {
         dr.arc([-34, -34, 34, 34], 20, 300, [255, 215, 60], 15);
         dr.arc([-34, -34, 34, 34], 20, 300, [240, 180, 40], 6);
         ctx.restore();
+      } else if (e.tipo === "laco_enrolado" && e.alvo && !e.alvo.dead) {
+        // corda dourada da mao ate o inimigo + voltas enroladas girando ao redor dele
+        const alvo = e.alvo, enrolando = e.fase === "enrolando";
+        const alfa = enrolando ? 255 : max(0, 255 - e.t * 28);
+        if (alfa > 0) {
+          const mx = (me.x + alvo.x) / 2, my = (me.y + alvo.y) / 2 + 46;  // corda com barriga
+          dr.line([[me.x, me.y], [mx, my], [alvo.x, alvo.y]], [255, 200, 60, alfa], 8, "round");
+          dr.line([[me.x, me.y], [mx, my], [alvo.x, alvo.y]], [255, 242, 180, alfa], 3, "round");
+          for (let j = -1; j <= 1; j++) {
+            ctx.save(); ctx.translate(alvo.x, alvo.y + j * alvo.r * 0.34);
+            ctx.rotate(e.rot * 0.35 + j * 0.45); ctx.scale(1, 0.42);
+            const rr = alvo.r + 12 + (enrolando ? 4 * sin(e.rot * 2 + j) : 0);
+            dr.ellipse([-rr, -rr, rr, rr], null, [255, 205, 70, alfa], 10);
+            dr.ellipse([-rr, -rr, rr, rr], null, [255, 244, 190, alfa], 4);
+            ctx.restore();
+          }
+          if (enrolando) for (let j = 0; j < 4; j++) {
+            const a = e.rot + j * PI / 2;
+            dr.ellipse([alvo.x + cos(a) * (alvo.r + 16) - 6, alvo.y + sin(a) * (alvo.r + 16) * 0.7 - 6,
+              alvo.x + cos(a) * (alvo.r + 16) + 6, alvo.y + sin(a) * (alvo.r + 16) * 0.7 + 6], [255, 240, 170]);
+          }
+        }
       }
     }
     // estrelinhas do atordoado
