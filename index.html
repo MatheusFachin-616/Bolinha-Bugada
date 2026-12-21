@@ -47,6 +47,8 @@ h1 span{color:var(--acc)}
 .seed{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
 .seed label{font-weight:900;font-size:15px}
 .seed input[type=number]{width:120px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 12px;font-size:18px;font-weight:900}
+.seed label[for=arena-sel]{font-weight:900;font-size:15px}
+#arena-sel{flex:1;min-width:180px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1119;padding:0 10px;font-weight:700;color:var(--ink)}
 .btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1d2030;font-weight:900;font-size:15px}
 .tog{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
 .tog input{width:22px;height:22px;accent-color:var(--acc)}
@@ -181,6 +183,8 @@ details#ranking summary span{color:var(--acc)}
   </div>
   <div class="seed">
     <div class="row"><label for="seed">Seed</label><input id="seed" type="number" min="1" max="999999" value="7" inputmode="numeric"><button class="btn" id="rand" type="button">Sortear</button></div>
+    <div class="row" style="margin-top:10px"><label for="arena-sel">Arena</label><select id="arena-sel" aria-label="Arena temática"></select></div>
+    <p class="note" id="arenanote"></p>
     <div class="row">
       <label class="tog"><input type="checkbox" id="snd" checked> Som</label>
       <label class="tog"><input type="checkbox" id="bal" checked> Equilibrar dano</label>
@@ -223,7 +227,7 @@ details#ranking summary span{color:var(--acc)}
       <div>
         <p class="cr-label" style="margin-top:0">Ficha</p>
         <ul class="cr-ficha" id="cr-ficha"></ul>
-        <p class="note">Vida 200, igual ao elenco. A cor também vira o tema da arena quando ela é sorteada.</p>
+        <p class="note">Vida 200, igual ao elenco. Personagem criado não tem arena da casa: na automática vale a arena do adversário, e se os dois forem criados, a clássica na cor de um deles.</p>
       </div>
     </div>
     <p class="cr-label"><label for="cr-name">Nome</label></p>
@@ -265,7 +269,7 @@ details#ranking summary span{color:var(--acc)}
     </div>
     <p class="note">Os personagens criados ficam salvos neste navegador e entram nos seletores de lutador — inclusive contra eles mesmos, no espelho.</p>
   </details>
-  <p class="note">A seed muda a luta, o vencedor e a cor da arena. As seeds daqui não dão a mesma luta que a mesma seed no motor em Python.</p>
+  <p class="note">A seed muda a luta, o vencedor e, na arena automática, de quem é a arena da casa onde a luta acontece. As seeds daqui não dão a mesma luta que a mesma seed no motor em Python.</p>
 </section>
 <section id="arena" aria-label="Luta">
   <canvas id="cv" width="1080" height="1920"></canvas>
@@ -281,25 +285,26 @@ details#ranking summary span{color:var(--acc)}
   </div>
 </section>
 <div id="recdone" role="status"><p id="recinfo"></p><div class="row"><button class="btn" id="recdl" type="button">Baixar vídeo</button><button class="btn" id="recshare" type="button" hidden>Compartilhar</button><button class="btn" id="recclose" type="button">Fechar</button></div></div>
-<script src="core.js?v=20"></script>
-<script src="sprites.js?v=20"></script>
-<script src="engine.js?v=20"></script>
-<script src="draw.js?v=20"></script>
-<script src="chars.js?v=20"></script>
-<script src="audio.js?v=20"></script>
-<script src="creator.js?v=20"></script>
-<script src="base-personagem.js?v=20"></script>
-<script src="personagem-gambit.js?v=20"></script>
-<script src="personagem-vampira.js?v=20"></script>
-<script src="personagem-batman.js?v=20"></script>
-<script src="personagem-lanterna.js?v=20"></script>
-<script src="personagem-godzilla.js?v=20"></script>
-<script src="personagem-kong.js?v=20"></script>
-<script src="personagem-exemplo.js?v=20"></script>
-<script src="chefe.js?v=20"></script>
-<script src="eventos.js?v=20"></script>
-<script src="app.js?v=20"></script>
-<script src="torneio.js?v=20"></script>
-<script src="ranking.js?v=20"></script>
+<script src="core.js?v=21"></script>
+<script src="sprites.js?v=21"></script>
+<script src="engine.js?v=21"></script>
+<script src="draw.js?v=21"></script>
+<script src="arenas.js?v=21"></script>
+<script src="chars.js?v=21"></script>
+<script src="audio.js?v=21"></script>
+<script src="creator.js?v=21"></script>
+<script src="base-personagem.js?v=21"></script>
+<script src="personagem-gambit.js?v=21"></script>
+<script src="personagem-vampira.js?v=21"></script>
+<script src="personagem-batman.js?v=21"></script>
+<script src="personagem-lanterna.js?v=21"></script>
+<script src="personagem-godzilla.js?v=21"></script>
+<script src="personagem-kong.js?v=21"></script>
+<script src="personagem-exemplo.js?v=21"></script>
+<script src="chefe.js?v=21"></script>
+<script src="eventos.js?v=21"></script>
+<script src="app.js?v=21"></script>
+<script src="torneio.js?v=21"></script>
+<script src="ranking.js?v=21"></script>
 </body>
 </html>

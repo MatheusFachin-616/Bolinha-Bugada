@@ -5,7 +5,7 @@
   const order = () => BASE_ORDER.concat((window.BB_EXTRAS || []).filter(k => CHARS[k] && !BASE_ORDER.includes(k)), typeof BBCreator !== "undefined" ? BBCreator.ids() : []);
   const nameOf = k => k === "thanos_chefe" ? "Thanos Chefe" : (CHARS[k] && CHARS[k].__bb) ? CHARS[k].__bb.name : (CHARS[k] && CHARS[k].__base) ? CHARS[k].__base.nome : (SHORT[k] || k);
   const $ = id => document.getElementById(id);
-  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false };
+  const S = { a: "aranha", b: "venom", mode: "1x1", picks: ["aranha", "venom", "gambit", "vampira"], seed: 7, sound: true, balance: true, record: false, arena: "auto" };
   try { Object.assign(S, JSON.parse(localStorage.getItem("bb_setup") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("bb_setup", JSON.stringify(S)); } catch (e) {} };
   const multCache = {};
@@ -75,6 +75,22 @@
       ? "No modo chefe o desafio é o ajuste fixo medido do modo (vida e dano do chefe calibrados p/ o time vencer cerca de metade das lutas); o botão acima vale só pro 1x1."
       : "No modo 4 o equilíbrio é o ajuste fixo medido do modo (dano global menor pra luta durar); o botão acima vale só pro 1x1.";
     $("seed").value = S.seed; $("snd").checked = S.sound; $("bal").checked = S.balance; $("rec").checked = !!S.record;
+    if (typeof BB_ARENAS !== "undefined") {
+      if (S.arena !== "auto" && S.arena !== "classica" && !BB_ARENAS.tema(S.arena)) S.arena = "auto";
+      $("arena-sel").value = S.arena;
+      const lutadores = S.mode === "1x1" ? [S.a, S.b] : S.mode === "chefe" ? [...S.picks.slice(0, 3), "thanos_chefe"] : S.picks;
+      const casas = [...new Set(lutadores.map(k => BB_ARENAS.casaDe(k)).filter(Boolean))]
+        .map(id => BB_ARENAS.tema(id).nome);
+      $("arenanote").textContent = S.arena === "classica"
+        ? "Arena clássica: chão limpo com grade, na cor de um dos lutadores (a seed sorteia quem)."
+        : S.arena !== "auto"
+        ? `Arena fixa: ${BB_ARENAS.tema(S.arena).nome}, em qualquer modo (torneio incluso). É só visual, não muda a luta.`
+        : S.mode === "chefe"
+        ? "Automática no modo chefe: a luta acontece no Espaço profundo, a arena do Thanos Chefe."
+        : casas.length
+        ? `Automática: a seed sorteia um dos lutadores e a luta acontece na arena da casa dele (${casas.join(" ou ")}).`
+        : "Automática: personagem criado não tem arena da casa, então vale a clássica na cor dele — ou escolha um tema acima.";
+    }
   }
   buildAllGrids(); refresh();
   for (const m of ["1x1", "ffa", "2v2", "chefe"]) $("mode-" + m).addEventListener("click", () => { S.mode = m; save(); refresh(); drawIcons(); });
@@ -87,6 +103,13 @@
   });
   $("seed").addEventListener("input", () => { const v = parseInt($("seed").value, 10); if (v > 0) { S.seed = v; save(); } });
   $("rand").addEventListener("click", () => { S.seed = 1 + Math.floor(Math.random() * 99999); save(); refresh(); });
+  if (typeof BB_ARENAS !== "undefined") {
+    $("arena-sel").innerHTML = `<option value="auto">Automática (arena da casa)</option>` +
+      BB_ARENAS.lista.map(t => `<option value="${t.id}">${t.nome}</option>`).join("") +
+      `<option value="classica">Clássica (cor do lutador)</option>`;
+    $("arena-sel").addEventListener("change", () => { S.arena = $("arena-sel").value; save(); refresh(); });
+    refresh();
+  }
   $("snd").addEventListener("change", () => { S.sound = $("snd").checked; save(); });
   $("bal").addEventListener("change", () => { S.balance = $("bal").checked; save(); });
 
@@ -123,7 +146,7 @@
     return pw / W;
   }
   function setScale(scale) {
-    P.view.scale = scale; P.view.bgScale = scale; P.view.bg = make_bg(P.E, scale); P.view.bgBroken = null;
+    P.view.scale = scale; P.view.bgScale = scale; P.view.bg = make_bg(P.E, scale); P.view.bgBroken = null; P.view.bgForma = null;
   }
   // mede o tempo de desenho; se passar do limite por um tempo, baixa a resolucao (rapido no celular fraco)
   const perf = { n: 0, sum: 0, cool: 0 };
@@ -163,9 +186,9 @@
     setTimeout(() => {
       const mult = names.length === 2 && S.balance ? balanceFor(names[0], names[1]) : names.map(() => 1);
       const pre = simOnce(names, seed, mult, mode);
-      const E = names.length > 2 ? Battle(names, seed, { mode, mult }) : Battle(names[0], names[1], seed, mult);
+      const E = names.length > 2 ? Battle(names, seed, { mode, mult, arena: S.arena }) : Battle(names[0], names[1], seed, mult, { arena: S.arena });
       const scale = sizeCanvas(0, S.record ? (QMAX >= 720 ? 1080 : 720) : 0); perf.n = 0; perf.sum = 0; perf.cool = 30;
-      const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null };
+      const view = { scale, bgScale: scale, bg: make_bg(E, scale), bgBroken: null, bgForma: null };
       warm(E);
       P = { names: names.slice(), mode, seed, mult, E, view, pre, KF: pre.end_f, phase: "intro", t: 0, sub: 0, evi: 0, done: false, onDone: (opts && opts.onDone) || null, result: null };
       $("load").classList.remove("on"); paused = false; $("pause").setAttribute("aria-pressed", "false"); $("pause").textContent = "Pausar";
@@ -366,6 +389,7 @@
     nameOf, drawIcon, simulate,
     recInfo() { return { supported: recSupported(), mime: recMime(), recording: !!REC.mr, state: REC.mr ? REC.mr.state : null, lastErr: REC.lastErr || null, file: REC.file ? { name: REC.file.name, size: REC.file.size, type: REC.file.type } : null, canvas: [cv.width, cv.height] }; },
     fightTournament(a, b, seed, backLabel, onDone) { start([a, b], seed, "1x1", { backLabel, onDone }); },
+    arenaInfo() { return { escolha: S.arena, atual: P ? P.E.arenaTema : null, temas: typeof BB_ARENAS !== "undefined" ? BB_ARENAS.lista : [] }; },
   };
   if (typeof BBCreator !== "undefined") {
     const prev = BBCreator.onChange;

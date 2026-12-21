@@ -29,19 +29,28 @@ function draw_fichas(E, d, dimmed = false) {
   });
   ctx.restore();
 }
+function arenaRect(x0, y0, x1, y1) { return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; }
 function make_bg(E, scale) {
   const cv = mkCanvas(W * scale, H * scale), ctx = cv.getContext("2d"); ctx.scale(scale, scale); const d = new Dr(ctx);
   const { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG } = E.TH; const { x0: AX0, y0: AY0, x1: AX1, y1: AY1 } = E.arena, BW = 16;
-  ctx.fillStyle = css(TH_BG); ctx.fillRect(0, 0, W, H);
+  if (E.arenaTema) BB_ARENAS.fundo(ctx, E.arenaTema);
+  else { ctx.fillStyle = css(TH_BG); ctx.fillRect(0, 0, W, H); }
   d.rrect([AX0, AY0, AX1, AY1], 20, TH_FLOOR);
-  for (let gx = AX0; gx <= AX1; gx += 60) d.line([[gx, AY0], [gx, AY1]], TH_GRID, 2);
-  for (let gy = AY0; gy <= AY1; gy += 60) d.line([[AX0, gy], [AX1, gy]], TH_GRID, 2);
+  if (E.arenaTema) {  // tema pre-renderizado aqui: custo zero por quadro
+    ctx.save(); ctx.beginPath(); rrPath(ctx, AX0, AY0, AX1, AY1, 20); ctx.clip();
+    BB_ARENAS.pintar(ctx, d, arenaRect(AX0, AY0, AX1, AY1), E.arenaTema, E.SEED);
+    ctx.restore();
+  } else {
+    for (let gx = AX0; gx <= AX1; gx += 60) d.line([[gx, AY0], [gx, AY1]], TH_GRID, 2);
+    for (let gy = AY0; gy <= AY1; gy += 60) d.line([[AX0, gy], [AX1, gy]], TH_GRID, 2);
+  }
   ctx.save(); ctx.globalCompositeOperation = "lighter";
   glow(ctx, x => { x.beginPath(); rrPath(x, AX0 - 10, AY0 - 10, AX1 + 10, AY1 + 10, 28); x.lineWidth = 20; x.stroke(); }, 18, [...cmul(TH_BORDER, 0.9), 255]);
   ctx.restore();
   d.rrect([AX0 - BW + 2, AY0 - BW + 2, AX1 + BW - 2, AY1 + BW - 2], 20 + BW, null, cmul(TH_BORDER, 0.55), BW);
   d.rrect([AX0 - BW + 5, AY0 - BW + 5, AX1 + BW - 5, AY1 + BW - 5], 17 + BW, null, TH_BORDER, BW - 6);
   d.rrect([AX0 - 1, AY0 - 1, AX1 + 1, AY1 + 1], 21, null, cadd(TH_BORDER, 70), 3);
+  if (E.arenaTema) BB_ARENAS.borda(ctx, d, arenaRect(AX0, AY0, AX1, AY1), E.arenaTema);
   if (E.balls.length > 2) d.text(W / 2, 58, E.mode === "2v2" ? "BOLINHA BUGADA · 2 x 2" : E.mode === "chefe" ? "BOLINHA BUGADA · 3 CONTRA 1 · CHEFE" : "BOLINHA BUGADA · TODOS CONTRA TODOS", 40, [255, 255, 255], "mm");
   else { d.text(W / 2, 120, "BOLINHA BUGADA", FMED, [255, 255, 255], "mm"); draw_fichas(E, d); }
   draw_hud_static(E, d);
@@ -51,10 +60,17 @@ function make_broken_bg(E, scale) {
   const cv = mkCanvas(W * scale, H * scale), ctx = cv.getContext("2d"); ctx.scale(scale, scale); const d = new Dr(ctx);
   const { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG } = E.TH; const { OAX0, OAY0, OAX1, OAY1, NAX0, NAY0, NAX1, NAY1, BW } = E.dims;
   const rr_ = new Rng(E.SEED + 999), hole = E.hole;
-  ctx.fillStyle = css(TH_BG); ctx.fillRect(0, 0, W, H);
+  if (E.arenaTema) BB_ARENAS.fundo(ctx, E.arenaTema);
+  else { ctx.fillStyle = css(TH_BG); ctx.fillRect(0, 0, W, H); }
   d.rect([NAX0, NAY0, NAX1, NAY1], TH_FLOOR);
-  for (let gx = OAX0 % 60; gx < W; gx += 60) d.line([[gx, NAY0], [gx, NAY1]], TH_GRID, 2);
-  for (let gy = OAY0 - 60 * (((OAY0 - NAY0) / 60) | 0); gy <= NAY1; gy += 60) d.line([[NAX0, gy], [NAX1, gy]], TH_GRID, 2);
+  if (E.arenaTema) {  // o tema se espalha pela tela toda quando a parede quebra
+    ctx.save(); ctx.beginPath(); ctx.rect(NAX0, NAY0, NAX1 - NAX0, NAY1 - NAY0); ctx.clip();
+    BB_ARENAS.pintar(ctx, d, arenaRect(NAX0, NAY0, NAX1, NAY1), E.arenaTema, E.SEED);
+    ctx.restore();
+  } else {
+    for (let gx = OAX0 % 60; gx < W; gx += 60) d.line([[gx, NAY0], [gx, NAY1]], TH_GRID, 2);
+    for (let gy = OAY0 - 60 * (((OAY0 - NAY0) / 60) | 0); gy <= NAY1; gy += 60) d.line([[NAX0, gy], [NAX1, gy]], TH_GRID, 2);
+  }
   if (E.balls.length > 2) d.text(W / 2, 58, "BOLINHA BUGADA", 40, TH_FLOOR.map(c => c * 0.35 + 255 * 0.65), "mm");
   else { d.text(W / 2, 120, "BOLINHA BUGADA", FMED, TH_FLOOR.map(c => c * 0.35 + 255 * 0.65), "mm"); draw_fichas(E, d, true); }
   const dim = TH_BORDER.map((c, k) => c * 0.45 + TH_FLOOR[k] * 0.55), dark = cmul(TH_BORDER, 0.35);
@@ -483,17 +499,28 @@ function formaPath(ctx, fm) {
   if (fm.tipo === "circulo") ctx.ellipse(fm.cx, fm.cy, fm.rx, fm.ry, 0, 0, TAU);
   else { fm.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
 }
-function draw_forma(E, ctx, dr) {
+function make_forma_bg(E, scale) {  // interior tematico da forma, desenhado uma vez e reusado
+  const cv = mkCanvas(W * scale, H * scale), ctx = cv.getContext("2d"); ctx.scale(scale, scale); const d = new Dr(ctx);
+  ctx.fillStyle = css(E.TH.TH_FLOOR); ctx.fillRect(0, 0, W, H);
+  BB_ARENAS.pintar(ctx, d, arenaRect(E.arena.x0, E.arena.y0, E.arena.x1, E.arena.y1), E.arenaTema, E.SEED);
+  return cv;
+}
+function draw_forma(E, ctx, dr, view) {
   const fm = E.forma; if (!fm) return;
   const { TH_BORDER, TH_GRID, TH_FLOOR } = E.TH, f = E.f;
-  // fora da forma escurece; dentro continua o chao com grade
+  // fora da forma escurece; dentro continua o tema (ou o chao com grade na classica)
   ctx.save();
   ctx.beginPath(); ctx.rect(-W, -H, 3 * W, 3 * H); formaPath(ctx, fm);
   ctx.fillStyle = "rgba(4,4,10,0.72)"; ctx.fill("evenodd");
   formaPath(ctx, fm); ctx.clip();
-  ctx.fillStyle = css(TH_FLOOR); ctx.fillRect(0, 0, W, H);
-  for (let gx = E.arena.x0; gx <= E.arena.x1; gx += 60) dr.line([[gx, E.arena.y0], [gx, E.arena.y1]], TH_GRID, 2);
-  for (let gy = E.arena.y0; gy <= E.arena.y1; gy += 60) dr.line([[E.arena.x0, gy], [E.arena.x1, gy]], TH_GRID, 2);
+  if (E.arenaTema && view) {
+    if (!view.bgForma) view.bgForma = make_forma_bg(E, view.bgScale);
+    ctx.drawImage(view.bgForma, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = css(TH_FLOOR); ctx.fillRect(0, 0, W, H);
+    for (let gx = E.arena.x0; gx <= E.arena.x1; gx += 60) dr.line([[gx, E.arena.y0], [gx, E.arena.y1]], TH_GRID, 2);
+    for (let gy = E.arena.y0; gy <= E.arena.y1; gy += 60) dr.line([[E.arena.x0, gy], [E.arena.x1, gy]], TH_GRID, 2);
+  }
   ctx.restore();
   // parede no formato novo, com brilho de joia pulsando
   const pulso = 0.5 + 0.5 * sin(f * 0.12);
@@ -572,7 +599,7 @@ function drawFrame(E, ctx, view) {
     const bt_ = (f - E.break_f) / 10;
     ctx.drawImage(view.bg, 0, 0, W, H); ctx.globalAlpha = clamp(bt_, 0, 1); ctx.drawImage(view.bgBroken, 0, 0, W, H); ctx.globalAlpha = 1;
   } else ctx.drawImage(view.bg, 0, 0, W, H);
-  draw_forma(E, ctx, dr);
+  draw_forma(E, ctx, dr, view);
   draw_hud(E, ctx, dr);
   draw_scorches(E, ctx, dr); draw_craters(E, ctx);
   if (E.marks.length || E.cracks.length) {

@@ -28,11 +28,11 @@ class Unit {
 // team de cada lutador principal continua sendo o slot unico dele (0..3) e os bots herdam o slot do dono,
 // entao todo o codigo dos personagens (balls[s.team], u.team === me.team) segue valendo; quem decide
 // alianca e E.teams[slot] (FFA: cada um no seu grupo; 2x2: [0,0,1,1]).
-function Battle(nameA, nameB, SEED, mult) {
+function Battle(nameA, nameB, SEED, mult, optsIn) {
   const E = {};
   let names, opts = {};
   if (Array.isArray(nameA)) { names = nameA.slice(); opts = SEED || {}; SEED = nameB; mult = opts.mult; }
-  else names = [nameA, nameB];
+  else { names = [nameA, nameB]; opts = optsIn || {}; }
   const N = names.length;
   const CH = names.map(k => CHARS[k]);
   E.mode = N > 2 ? (opts.mode === "2v2" ? "2v2" : opts.mode === "chefe" ? "chefe" : "ffa") : "1x1";
@@ -87,7 +87,13 @@ function Battle(nameA, nameB, SEED, mult) {
   E.SHOT_KINDS = {}; E.HIST = new Map();
   const PU_ONCE = new Set(["clone"]); const PU_USED = new Set(); E.last_pu = null;
   E.THEME = new Rng(SEED * 7919).choice(names.map((_, i) => i));
-  const [TH_BORDER, TH_GRID, TH_FLOOR, TH_BG] = CH[E.THEME].THEME;
+  // arena tematica (arenas.js): so visual, nao consome sorteio da luta. Automatica =
+  // arena da casa do lutador sorteado acima (chefe: espaco); manual vem em opts.arena.
+  E.arenaTema = typeof BB_ARENAS !== "undefined"
+    ? BB_ARENAS.resolver(opts.arena || "auto", names, E.mode, E.THEME) : null;
+  const palTema = E.arenaTema ? BB_ARENAS.tema(E.arenaTema).pal : null;
+  const [TH_BORDER, TH_GRID, TH_FLOOR, TH_BG] = palTema
+    ? [palTema.border, palTema.grid, palTema.floor, palTema.bg] : CH[E.THEME].THEME;
   E.TH = { TH_BORDER, TH_GRID, TH_FLOOR, TH_BG };
   E.f = 0; E.end_f = null; E.winner = null; E.loser = null; E.eliminated = []; E.winnerGroup = null; E.shake = 0; E.flash_a = 0; E.KILL = null;
   E.impact = null; E.impact_used = false; E.BROKEN = false; E.break_f = null; E.cine = null; E.win_start = [W / 2, H / 2];
